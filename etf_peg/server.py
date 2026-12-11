@@ -18,6 +18,7 @@ from . import hk
 from . import peg
 from . import reports
 from . import store
+from . import technical
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web")
 
@@ -30,6 +31,15 @@ _SCAN: Dict[str, object] = {
     "results": [], "error": "", "started_at": 0.0, "mode": "ttm",
 }
 _SCAN_LOCK = threading.Lock()
+
+# 独立的「ETF 买点扫描」状态：只在用户点击按钮后启动，
+# 与 PEG 排行扫描互不覆盖、可以同时进行。
+_STRAT_SCAN: Dict[str, object] = {
+    "running": False, "cancel": False, "done": 0, "total": 0,
+    "current": "", "stage": "", "results": [], "error": "",
+    "scanned": 0, "failed": 0, "limit": 40, "started_at": 0.0,
+}
+_STRAT_LOCK = threading.Lock()
 
 # 债券/商品/货币类 ETF 没有股票持仓，直接跳过，省下大量无效请求
 _SKIP_KW = ds.SKIP_KEYWORDS
@@ -98,6 +108,75 @@ def _scan_worker(limit: int, mode: str, pe_mode: str = "mixed") -> None:
 
 class _Cancelled(Exception):
     pass
+
+
+def _strategy_scan_worker(limit: int) -> None:
+    """扫描规模前 N 的场内 ETF，只保留 RSI<30 且 ADX>20 的买点。"""
+    import concurrent.futures as cf
+
+    def cancelled() -> bool:
+        with _STRAT_LOCK:
+            return bool(_STRAT_SCAN["cancel"])
+
+    def stage(text: str) -> None:
+        with _STRAT_LOCK:
+            _STRAT_SCAN["stage"] = text
+
+    try:
+        stage("读取 ETF 列表…")
+        etfs = _eligible_etfs(limit)
+        total = len(etfs)
+        with _STRAT_LOCK:
+            _STRAT_SCAN.update(total=total, done=0, current="",
+                               results=[], failed=0, scanned=0)
+        if cancelled():
+            raise _Cancelled()
+
+        results = []
+        failed = 0
+        done = 0
+        stage(f"检查 {total} 只 ETF 的 RSI/ADX…")
+        with cf.ThreadPoolExecutor(max_workers=3) as pool:
+            futs = {pool.submit(technical.latest, e["code"]): e for e in etfs}
+            for fu in cf.as_completed(futs):
+                if cancelled():
+                    for f in futs:
+                        f.cancel()
+                    raise _Cancelled()
+                e = futs[fu]
+                try:
+                    r = fu.result()
+                except Exception:                       # noqa: BLE001
+                    r = None
+                done += 1
+                if not r:
+                    failed += 1
+                elif r.get("buy"):
+                    results.append({
+                        "code": e["code"], "name": e.get("name", e["code"]),
+                        "type": "ETF", **r,
+                    })
+                with _STRAT_LOCK:
+                    _STRAT_SCAN.update(done=done, current=e.get("name", e["code"]),
+                                       failed=failed, scanned=done - failed)
+
+        results.sort(key=lambda x: (
+            x.get("dd120") is None,
+            x.get("dd120") if x.get("dd120") is not None else 0.0,
+            x.get("rsi14") if x.get("rsi14") is not None else 999.0))
+        with _STRAT_LOCK:
+            _STRAT_SCAN.update(results=results, running=False, cancel=False,
+                               current="完成", stage="",
+                               scanned=total - failed, failed=failed)
+    except _Cancelled:
+        with _STRAT_LOCK:
+            _STRAT_SCAN.update(running=False, cancel=False, stage="已取消",
+                               results=[], current="")
+    except Exception as exc:                            # noqa: BLE001
+        with _STRAT_LOCK:
+            _STRAT_SCAN.update(running=False, cancel=False, error=f"{type(exc).__name__}: {exc}",
+                               stage="", current="")
+        traceback.print_exc()
 
 
 # --------------------------------------------------------------------------- #
@@ -222,11 +301,15 @@ def _auto_backfill_history(code: str) -> None:
         hist_pit = store.get_history(code, 99999, "pit")
         version_old = (store.get_calc_version(code, "fixed") < peg.CALC_VERSION
                        or store.get_calc_version(code, "pit") < peg.CALC_VERSION)
+        # 版本号可能是「增量回填后误写」的（见 peg.history_incomplete 的说明），
+        # 只信版本号会漏掉 v9 之前的空洞，这里再按字段查一遍
+        incomplete = (peg.history_incomplete(hist_fixed)
+                      or peg.history_incomplete(hist_pit))
         need = (not hist_fixed or len(hist_fixed) < 60
                 or not hist_pit
                 or not all(r.get("div_calc") for r in hist_fixed)
                 or not all(r.get("div_calc") for r in hist_pit)
-                or version_old)
+                or version_old or incomplete)
         if not need:
             # 历史完整且股息率已补：仅当落后最近交易日超过 3 个自然日才增量回填
             latest = hist_fixed[0]["date"]             # get_history 降序，hist[0] 最新
@@ -458,6 +541,36 @@ class Handler(SimpleHTTPRequestHandler):
                     snap = dict(_SCAN)
                 return self._json({"ok": True, "data": snap})
 
+            if path == "/api/strategy-scan/start":
+                # 手动触发的 ETF 买点扫描；立即返回，前端轮询 status。
+                with _STRAT_LOCK:
+                    if _STRAT_SCAN["running"]:
+                        cur = _STRAT_SCAN.get("limit", 40)
+                        return self._json({
+                            "ok": False,
+                            "error": f"扫描进行中（当前范围 {cur} 只），请先取消或等待完成",
+                        })
+                    limit = int((qs.get("limit") or [40])[0])
+                    limit = max(20, min(150, limit))
+                    _STRAT_SCAN.update(running=True, cancel=False, done=0, total=0,
+                                       current="", stage="排队中", results=[],
+                                       error="", scanned=0, failed=0, limit=limit,
+                                       started_at=time.time())
+                threading.Thread(target=_strategy_scan_worker, args=(limit,),
+                                 daemon=True).start()
+                return self._json({"ok": True, "msg": "已启动", "limit": limit})
+
+            if path == "/api/strategy-scan/cancel":
+                with _STRAT_LOCK:
+                    if _STRAT_SCAN["running"]:
+                        _STRAT_SCAN["cancel"] = True
+                return self._json({"ok": True})
+
+            if path == "/api/strategy-scan/status":
+                with _STRAT_LOCK:
+                    snap = dict(_STRAT_SCAN)
+                return self._json({"ok": True, "data": snap})
+
             if path == "/api/pe-rank":
                 # 全市场 ETF 的 PE 历史百分位排行（windows=5/3/0 年，0=成立以来）
                 years = float((qs.get("years") or [0])[0] or 0)
@@ -558,6 +671,12 @@ class Handler(SimpleHTTPRequestHandler):
                 if basis not in ("fixed", "pit"):
                     basis = "fixed"
                 rows = store.get_history(code, days, basis)
+                # 可选：把 RSI/ADX/pos20/dd120 合并进日快照（展示用，不影响估值字段）
+                if (qs.get("tech") or ["0"])[0] == "1":
+                    rows = technical.enrich_history(rows, code)
+                    # 没有估值历史（如 512220）时，至少让技术指标图可用
+                    if not rows:
+                        rows = technical.kline_history(code)
                 if by in ("year", "quarter", "month"):
                     return self._json({"ok": True, "data": peg.aggregate_history(rows, by),
                                        "by": by, "daily_days": len(rows)})

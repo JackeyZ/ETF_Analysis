@@ -1,0 +1,83 @@
+{
+ "comparison": [
+  {
+   "name": "old_best_dd60_3in3out",
+   "source": "previous study",
+   "trades": 306,
+   "win_rate": 0.6830065359477124,
+   "avg_pnl": 0.024060423452240597,
+   "cagr": 0.02791223943603538,
+   "max_dd": -0.2533501211995489,
+   "exposure": 0.4172393599614149
+  },
+  {
+   "name": "new_best_score_kdj_low_golden_3in3out",
+   "source": "indicator_results.json",
+   "buy": "kdj_low_golden",
+   "sell": "kdj_j>100",
+   "steps_in": 3,
+   "steps_out": 3,
+   "max_hold": 120,
+   "train": {
+    "trades": 335,
+    "win_rate": 0.7880597014925373,
+    "avg_pnl": 0.019863888109833215,
+    "cagr": 0.025543168230440783,
+    "max_dd": -0.17286351363058816,
+    "exposure": 0.33521905168528515
+   },
+   "oos": {
+    "trades": 178,
+    "win_rate": 0.8370786516853933,
+    "avg_pnl": 0.006254311204537099,
+    "cagr": 0.0231762140686389,
+    "max_dd": -0.044287404441712086,
+    "exposure": 0.16823899371068626
+   },
+   "full": {
+    "trades": 486,
+    "win_rate": 0.7860082304526749,
+    "avg_pnl": 0.012087883810577358,
+    "cagr": 0.024840731627429058,
+    "max_dd": -0.17286351363058816,
+    "exposure": 0.3006596737801301
+   },
+   "score": 0.1770128938222432
+  },
+  {
+   "name": "new_best_full_cagr_macd_golden_2in3out",
+   "source": "indicator_results.json",
+   "buy": "macd_golden",
+   "sell": "kdj_j>100",
+   "steps_in": 2,
+   "steps_out": 3,
+   "max_hold": 120,
+   "train": {
+    "trades": 271,
+    "win_rate": 0.6383763837638377,
+    "avg_pnl": 0.02664727903236398,
+    "cagr": 0.023680739582964128,
+    "max_dd": -0.1864757025565803,
+    "exposure": 0.4058623307004263
+   },
+   "oos": {
+    "trades": 133,
+    "win_rate": 0.7669172932330827,
+    "avg_pnl": 0.019478802379291577,
+    "cagr": 0.057856280943106464,
+    "max_dd": -0.06362446064724914,
+    "exposure": 0.32676100628929683
+   },
+   "full": {
+    "trades": 392,
+    "win_rate": 0.6530612244897959,
+    "avg_pnl": 0.01710964471283398,
+    "cagr": 0.027179202391496737,
+    "max_dd": -0.1864757025565803,
+    "exposure": 0.3894658881482178
+   },
+   "score": 0.16004979196778446
+  }
+ ],
+ "buyhold_full_cagr": 0.0531
+}

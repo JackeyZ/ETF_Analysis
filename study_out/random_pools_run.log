@@ -1,0 +1,38 @@
+candidate count 27
+fetching hfq ...
+eligible 22
+eligible_all 40
+1 0.1311 -0.1296 vs BH 0.0549 excess 0.0762
+2 0.1252 -0.1369 vs BH 0.0733 excess 0.0519
+3 0.116 -0.1363 vs BH 0.0771 excess 0.0389
+4 0.1051 -0.1786 vs BH 0.066 excess 0.0391
+5 0.1225 -0.1294 vs BH 0.0863 excess 0.0362
+6 0.111 -0.1294 vs BH 0.0757 excess 0.0353
+7 0.1253 -0.1326 vs BH 0.0673 excess 0.058
+8 0.1187 -0.1294 vs BH 0.0793 excess 0.0394
+9 0.1261 -0.1326 vs BH 0.0828 excess 0.0433
+10 0.1215 -0.1369 vs BH 0.0778 excess 0.0437
+11 0.1206 -0.1296 vs BH 0.0642 excess 0.0564
+12 0.1216 -0.1296 vs BH 0.0818 excess 0.0399
+13 0.1074 -0.1728 vs BH 0.0751 excess 0.0323
+14 0.1309 -0.1296 vs BH 0.0751 excess 0.0558
+15 0.1219 -0.1296 vs BH 0.0714 excess 0.0505
+16 0.1167 -0.1296 vs BH 0.0808 excess 0.0359
+17 0.1168 -0.1325 vs BH 0.0784 excess 0.0384
+18 0.1233 -0.1363 vs BH 0.0849 excess 0.0383
+19 0.1079 -0.1377 vs BH 0.0878 excess 0.0201
+20 0.1122 -0.1367 vs BH 0.0729 excess 0.0393
+21 0.1211 -0.1363 vs BH 0.0808 excess 0.0403
+22 0.1205 -0.1296 vs BH 0.0789 excess 0.0416
+23 0.127 -0.1369 vs BH 0.0762 excess 0.0508
+24 0.1178 -0.1369 vs BH 0.0675 excess 0.0503
+25 0.1079 -0.1377 vs BH 0.0878 excess 0.0201
+26 0.1251 -0.1296 vs BH 0.0837 excess 0.0414
+27 0.1335 -0.1296 vs BH 0.0694 excess 0.0641
+28 0.114 -0.1728 vs BH 0.062 excess 0.0519
+29 0.121 -0.1296 vs BH 0.0601 excess 0.0609
+30 0.1209 -0.1369 vs BH 0.0622 excess 0.0587
+summary_all {'n': 30, 'cagr_min': 0.0885, 'cagr_p10': 0.1028, 'cagr_median': 0.1236, 'cagr_p90': 0.152, 'cagr_max': 0.1605, 'dd_median': -0.133, 'dd_worst': -0.1767, 'excess_median': 0.04880000000000001, 'pct_cagr_gt_10': 0.9, 'pct_cagr_gt_8': 1.0, 'pct_negative': 0.0, 'pct_beat_bh': 0.9}
+summary {'n': 30, 'cagr_min': 0.1051, 'cagr_p10': 0.1079, 'cagr_median': 0.121, 'cagr_p90': 0.1309, 'cagr_max': 0.1335, 'dd_median': -0.1326, 'dd_worst': -0.1786, 'excess_median': 0.0416, 'pct_cagr_gt_10': 1.0, 'pct_cagr_gt_8': 1.0, 'pct_negative': 0.0, 'pct_beat_bh': 1.0}
+broad {'n': 22, 'strat': {'cagr': 0.1283, 'max_dd': -0.1296, 'calmar': 0.99, 'sharpe': 0.9554, 'sortino': 1.8893, 'exposure': 0.278, 'trades': 64, 'win_rate': 0.7969, 'avg_hold': 27.6094, 'final': 1.6834}, 'bh': {'cagr': 0.0747, 'max_dd': -0.3633, 'calmar': 0.2055, 'sharpe': 0.3428, 'sortino': 0.6016, 'exposure': 1.0, 'trades': 0, 'win_rate': 0.0, 'avg_hold': 0.0, 'final': 1.3645}, 'excess_cagr': 0.0536}
+saved random_pools_results.json

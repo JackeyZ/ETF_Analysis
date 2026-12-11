@@ -1,0 +1,88 @@
+fetching hfq prices ...
+loading PIT fundamentals ...
+features ...
+
+== benchmarks buy & hold ==
+  510210 上证指数ETF富国              CAGR=  4.74% DD= -28.22% Calmar=0.17 Sharpe=0.24
+  512220 中证TMTETF景顺             CAGR= 11.44% DD= -44.69% Calmar=0.26 Sharpe=0.44
+  159920 恒生ETF华夏                CAGR= -0.44% DD= -45.21% Calmar=-0.01 Sharpe=-0.04
+  512890 红利低波ETF华泰柏瑞            CAGR= 12.11% DD= -16.53% Calmar=0.73 Sharpe=0.65
+  510300 沪深300ETF华泰柏瑞           CAGR=  2.44% DD= -38.47% Calmar=0.06 Sharpe=0.10
+  industry basket buy&hold CAGR=6.96% DD=-39.35% Calmar=0.18
+  all-25 basket buy&hold    CAGR=6.53% DD=-35.60% Calmar=0.18
+
+== DCA vs lump sum ==
+  DCA industry: IRR=  5.40% TWR_CAGR=  3.96% DD=-44.82% 投入105.0 终值133.60
+  DCA all25: IRR=  6.53% TWR_CAGR=  4.25% DD=-38.74% 投入105.0 终值140.56
+  DCA 510210: IRR=  6.17% TWR_CAGR=  4.70% DD=-27.98%
+  DCA 512220: IRR= 18.60% TWR_CAGR= 11.39% DD=-44.79%
+  DCA 159920: IRR=  2.13% TWR_CAGR= -0.64% DD=-45.87%
+  DCA 512890: IRR= 10.01% TWR_CAGR= 12.00% DD=-16.55%
+  DCA 510300: IRR=  3.22% TWR_CAGR=  2.37% DD=-38.54%
+  DCA industry + dd60<-12% timing: IRR=  5.39% TWR_CAGR=  3.95% DD=-44.74%
+
+== stage A: buy x sell x K x hold (full tranche, train) ==
+  80 configs, 15s
+  120 configs, 17s
+  160 configs, 19s
+  200 configs, 21s
+  240 configs, 23s
+  280 configs, 25s
+  360 configs, 29s
+  520 configs, 38s
+  valid 310
+  macd_golden      time_only    K=5 h=250 CAGR= 13.19% DD=-30.60% Calmar=0.43 n=30
+  rsi<30           macd_dead    K=3 h=120 CAGR= 13.24% DD=-36.18% Calmar=0.37 n=103
+  rsi<30           macd_dead    K=3 h=250 CAGR= 13.24% DD=-36.18% Calmar=0.37 n=103
+  rsi<30           pos20>0.85   K=3 h=120 CAGR=  9.88% DD=-23.45% Calmar=0.42 n=80
+  rsi<30           pos20>0.85   K=3 h=250 CAGR=  9.88% DD=-23.45% Calmar=0.42 n=80
+  rsi<30           macd_dead    K=3 h= 60 CAGR= 12.32% DD=-36.18% Calmar=0.34 n=103
+  rsi<30           pos20>0.85   K=5 h=120 CAGR=  9.24% DD=-21.39% Calmar=0.43 n=109
+  rsi<30           pos20>0.85   K=5 h=250 CAGR=  9.24% DD=-21.39% Calmar=0.43 n=109
+  rsi<30           pos20>0.85   K=5 h= 60 CAGR=  9.09% DD=-22.06% Calmar=0.41 n=113
+  rsi<30           pos20>0.85   K=3 h= 60 CAGR=  8.81% DD=-23.08% Calmar=0.38 n=82
+  dy_pct250>80%    ma20<ma60    K=5 h=120 CAGR=  8.08% DD=-21.61% Calmar=0.37 n=476
+  dy_pct250>80%    ma20<ma60    K=5 h=250 CAGR=  7.77% DD=-23.35% Calmar=0.33 n=477
+  kdj_low_golden   macd_dead    K=3 h=120 CAGR= 10.06% DD=-39.03% Calmar=0.26 n=158
+  kdj_low_golden   macd_dead    K=3 h=250 CAGR= 10.06% DD=-39.03% Calmar=0.26 n=158
+  dy_pct250>80%    ma20<ma60    K=3 h=120 CAGR=  9.31% DD=-33.37% Calmar=0.28 n=439
+
+top buys: ['macd_golden', 'rsi<30', 'dy_pct250>80%']
+top sells: ['time_only', 'macd_dead', 'pos20>0.85', 'ma20<ma60']
+
+== stage B: tranche in/out ==
+  valid 365
+  rsi<30           ma20<ma60    K=5 in=3 out=2 drop5   | TR CAGR=  3.39% DD= -2.08% | OOS CAGR=  2.37% DD= -1.42%
+  rsi<30           ma20<ma60    K=5 in=3 out=2 persist | TR CAGR=  3.39% DD= -2.18% | OOS CAGR=  3.06% DD= -2.10%
+  rsi<30           pos20>0.85   K=5 in=3 out=1 drop5   | TR CAGR=  8.22% DD= -8.66% | OOS CAGR=  9.18% DD= -4.00%
+  rsi<30           pos20>0.85   K=5 in=2 out=1 drop5   | TR CAGR=  9.27% DD=-11.38% | OOS CAGR= 12.36% DD= -5.99%
+  rsi<30           pos20>0.85   K=5 in=3 out=1 persist | TR CAGR=  7.87% DD= -9.84% | OOS CAGR= 10.13% DD= -5.79%
+  rsi<30           pos20>0.85   K=5 in=2 out=1 persist | TR CAGR=  8.58% DD=-12.49% | OOS CAGR= 12.82% DD= -7.62%
+  rsi<30           ma20<ma60    K=3 in=3 out=2 drop5   | TR CAGR=  4.24% DD= -5.62% | OOS CAGR=  2.13% DD= -0.87%
+  rsi<30           pos20>0.85   K=3 in=3 out=1 drop5   | TR CAGR=  9.63% DD=-10.25% | OOS CAGR=  6.69% DD= -7.05%
+  rsi<30           pos20>0.85   K=5 in=1 out=1 drop5   | TR CAGR=  9.29% DD=-21.25% | OOS CAGR= 17.85% DD= -9.21%
+  rsi<30           pos20>0.85   K=5 in=1 out=1 persist | TR CAGR=  9.24% DD=-21.39% | OOS CAGR= 17.88% DD= -9.22%
+  rsi<30           ma20<ma60    K=3 in=3 out=3 persist | TR CAGR=  4.56% DD= -6.77% | OOS CAGR=  2.84% DD= -1.23%
+  rsi<30           ma20<ma60    K=3 in=3 out=2 persist | TR CAGR=  3.97% DD= -5.76% | OOS CAGR=  2.42% DD= -0.80%
+  rsi<30           ma20<ma60    K=3 in=3 out=3 drop5   | TR CAGR=  4.51% DD= -6.58% | OOS CAGR=  2.30% DD= -1.17%
+  rsi<30           ma20<ma60    K=5 in=2 out=2 drop5   | TR CAGR=  4.16% DD= -4.82% | OOS CAGR=  2.68% DD= -2.00%
+  rsi<30           pos20>0.85   K=3 in=3 out=2 drop5   | TR CAGR=  6.19% DD=-11.83% | OOS CAGR=  5.65% DD= -2.86%
+  rsi<30           ma20<ma60    K=3 in=2 out=2 persist | TR CAGR=  5.22% DD= -9.23% | OOS CAGR=  2.62% DD= -1.30%
+  rsi<30           pos20>0.85   K=3 in=3 out=2 persist | TR CAGR=  6.37% DD=-14.88% | OOS CAGR=  9.01% DD= -4.46%
+  rsi<30           ma20<ma60    K=5 in=3 out=3 drop5   | TR CAGR=  3.56% DD= -3.99% | OOS CAGR=  2.55% DD= -2.31%
+
+WF pick: rsi<30 ma20<ma60 5 3 2 drop5
+  train {'cagr': 0.03392853849474298, 'max_dd': -0.02077539205153245, 'calmar': 1.6331118281948531, 'sharpe': 0.6819720212742111, 'sortino': 1.2111560139367257, 'exposure': 0.04859199986231636, 'trades': 55, 'win_rate': 0.6181818181818182, 'avg_hold': 119.41818181818182}
+  oos   {'cagr': 0.023713817809227544, 'max_dd': -0.014185596409789447, 'calmar': 1.6716828199667864, 'sharpe': 0.2730879410869732, 'sortino': 0.4448783774538659, 'exposure': 0.030296197317512014, 'trades': 11, 'win_rate': 0.7272727272727273, 'avg_hold': 119.45454545454545}
+
+== per-benchmark strategy (WF rule) ==
+  510210 上证指数ETF富国              CAGR=  2.68% DD=  -1.53% Calmar=1.75 n=9 win=78%
+  512220 中证TMTETF景顺             CAGR=  2.29% DD=  -3.43% Calmar=0.67 n=8 win=50%
+  159920 恒生ETF华夏                CAGR=  2.95% DD=  -2.25% Calmar=1.31 n=11 win=73%
+  512890 红利低波ETF华泰柏瑞            CAGR=  2.99% DD=  -1.09% Calmar=2.75 n=7 win=86%
+  510300 沪深300ETF华泰柏瑞           CAGR=  3.09% DD=  -1.54% Calmar=2.00 n=11 win=73%
+
+FULL WF cash2%: CAGR=3.20% DD=-2.08% Calmar=1.54 Sharpe=0.63 expo=4.5%
+FULL WF cash0%: CAGR=1.25% DD=-3.34% Calmar=0.37
+
+saved final_results.json in 67s

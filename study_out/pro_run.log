@@ -1,0 +1,61 @@
+benchmark industry equal-weight buy&hold: CAGR=6.96% DD=-39.35% Calmar=0.18 Sharpe=0.32
+
+== SuperTrend(10,3) ==
+  full  CAGR=  5.91% DD= -44.34% Calmar= 0.13 Sharpe= 0.29 expo= 75.5% n=160 win=  41% hold= 49.6
+  train CAGR=  1.58% DD= -44.34% Calmar= 0.04 Sharpe= 0.08 expo= 74.3% n=126 win=  40% hold= 49.0
+  oos   CAGR= 26.49% DD= -14.61% Calmar= 1.81 Sharpe= 1.20 expo= 79.0% n= 31 win=  48% hold= 52.6
+
+== ADX>20 & +DI>-DI ==
+  full  CAGR=  8.05% DD= -23.69% Calmar= 0.34 Sharpe= 0.40 expo= 49.4% n=294 win=  36% hold= 17.6
+  train CAGR=  3.28% DD= -23.69% Calmar= 0.14 Sharpe= 0.16 expo= 43.5% n=204 win=  35% hold= 17.4
+  oos   CAGR= 32.46% DD= -20.12% Calmar= 1.61 Sharpe= 1.14 expo= 72.0% n= 86 win=  41% hold= 17.4
+
+== ADX>20 & +DI>-DI (no MA200) ==
+  full  CAGR= 10.88% DD= -26.50% Calmar= 0.41 Sharpe= 0.50 expo= 64.6% n=473 win=  38% hold= 14.4
+  train CAGR=  8.87% DD= -26.50% Calmar= 0.33 Sharpe= 0.43 expo= 61.0% n=362 win=  37% hold= 13.9
+  oos   CAGR= 22.76% DD= -21.12% Calmar= 1.08 Sharpe= 0.84 expo= 78.0% n=108 win=  41% hold= 15.1
+
+== Turtle S1 20/10 ==
+  full  CAGR= 10.35% DD= -35.36% Calmar= 0.29 Sharpe= 0.48 expo= 65.9% n=239 win=  35% hold= 28.9
+  train CAGR=  9.51% DD= -35.36% Calmar= 0.27 Sharpe= 0.45 expo= 63.6% n=181 win=  35% hold= 29.1
+  oos   CAGR= 17.98% DD= -28.82% Calmar= 0.62 Sharpe= 0.72 expo= 73.8% n= 54 win=  35% hold= 28.2
+
+== Turtle S2 55/20 ==
+  full  CAGR=  6.13% DD= -40.26% Calmar= 0.15 Sharpe= 0.30 expo= 57.2% n=133 win=  38% hold= 44.9
+  train CAGR=  3.15% DD= -40.26% Calmar= 0.08 Sharpe= 0.15 expo= 54.2% n=103 win=  34% hold= 42.2
+  oos   CAGR= 21.84% DD= -22.92% Calmar= 0.95 Sharpe= 0.81 expo= 68.5% n= 26 win=  50% hold= 54.0
+
+== Boll %B<0 + 200SMA ==
+  full  CAGR=  0.61% DD= -20.47% Calmar= 0.03 Sharpe=-0.07 expo= 19.9% n=153 win=  53% hold= 14.0
+  train CAGR=  1.92% DD=  -9.86% Calmar= 0.19 Sharpe= 0.03 expo= 16.3% n=101 win=  60% hold= 13.7
+  oos   CAGR= -3.02% DD= -17.68% Calmar=-0.17 Sharpe=-0.18 expo= 33.9% n= 52 win=  46% hold= 14.0
+
+== RSI(2)<10 + 200SMA ==
+  full  CAGR=  2.48% DD= -17.81% Calmar= 0.14 Sharpe= 0.10 expo= 23.2% n=459 win=  58% hold=  5.4
+  train CAGR=  1.83% DD= -17.01% Calmar= 0.11 Sharpe= 0.02 expo= 18.0% n=295 win=  57% hold=  5.2
+  oos   CAGR=  7.01% DD= -17.81% Calmar= 0.39 Sharpe= 0.36 expo= 43.6% n=163 win=  58% hold=  5.7
+
+== MA250 regime ==
+  full  CAGR=  1.05% DD= -47.08% Calmar= 0.02 Sharpe= 0.07 expo= 73.9% n=164 win=  17% hold= 45.1
+  train CAGR= -0.61% DD= -47.08% Calmar=-0.01 Sharpe=-0.03 expo= 67.5% n=136 win=  15% hold= 37.8
+  oos   CAGR=  8.97% DD= -30.18% Calmar= 0.30 Sharpe= 0.37 expo= 99.3% n= 27 win=  22% hold= 66.6
+
+== MACD DIF>0 ==
+  full  CAGR= 11.15% DD= -38.13% Calmar= 0.29 Sharpe= 0.49 expo= 78.2% n=322 win=  31% hold= 25.6
+  train CAGR=  9.75% DD= -38.13% Calmar= 0.26 Sharpe= 0.44 expo= 74.4% n=239 win=  32% hold= 25.9
+  oos   CAGR= 21.40% DD= -25.14% Calmar= 0.85 Sharpe= 0.79 expo= 93.2% n= 79 win=  32% hold= 24.7
+
+== Self RSI<30 / pos20 ==
+  full  CAGR= 10.91% DD= -21.39% Calmar= 0.51 Sharpe= 0.65 expo= 40.8% n=143 win=  64% hold= 29.7
+  train CAGR=  9.24% DD= -21.39% Calmar= 0.43 Sharpe= 0.54 expo= 41.0% n=109 win=  61% hold= 31.3
+  oos   CAGR= 17.88% DD=  -9.22% Calmar= 1.94 Sharpe= 1.15 expo= 40.1% n= 34 win=  74% hold= 24.4
+
+== ADX threshold sensitivity ==
+  ADX>15: FULL  8.69%/ -25.6% Calmar=0.34 | OOS 33.67%/ -23.2%
+  ADX>18: FULL  8.99%/ -22.6% Calmar=0.40 | OOS 31.18%/ -21.1%
+  ADX>20: FULL  8.05%/ -23.7% Calmar=0.34 | OOS 32.46%/ -20.1%
+  ADX>22: FULL  7.80%/ -24.0% Calmar=0.33 | OOS 32.18%/ -19.8%
+  ADX>25: FULL  7.13%/ -23.8% Calmar=0.30 | OOS 30.64%/ -20.4%
+  ADX>30: FULL  6.01%/ -22.4% Calmar=0.27 | OOS 23.87%/ -17.8%
+
+saved pro_results.json

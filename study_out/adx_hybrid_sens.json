@@ -1,0 +1,350 @@
+{
+ "15_4": {
+  "train": {
+   "cagr": 0.0997,
+   "max_dd": -0.1252,
+   "calmar": 0.7963,
+   "sharpe": 0.6843,
+   "exposure": 0.297,
+   "trades": 94,
+   "win_rate": 0.7447
+  },
+  "oos": {
+   "cagr": 0.1249,
+   "max_dd": -0.0669,
+   "calmar": 1.8657,
+   "sharpe": 1.0471,
+   "exposure": 0.2673,
+   "trades": 30,
+   "win_rate": 0.8
+  },
+  "full": {
+   "cagr": 0.1046,
+   "max_dd": -0.1252,
+   "calmar": 0.8356,
+   "sharpe": 0.743,
+   "exposure": 0.2911,
+   "trades": 124,
+   "win_rate": 0.7581
+  }
+ },
+ "15_5": {
+  "train": {
+   "cagr": 0.0905,
+   "max_dd": -0.1138,
+   "calmar": 0.7959,
+   "sharpe": 0.6721,
+   "exposure": 0.2677,
+   "trades": 105,
+   "win_rate": 0.7238
+  },
+  "oos": {
+   "cagr": 0.1282,
+   "max_dd": -0.0589,
+   "calmar": 2.176,
+   "sharpe": 1.1266,
+   "exposure": 0.2484,
+   "trades": 34,
+   "win_rate": 0.8235
+  },
+  "full": {
+   "cagr": 0.0979,
+   "max_dd": -0.1138,
+   "calmar": 0.8606,
+   "sharpe": 0.7511,
+   "exposure": 0.2638,
+   "trades": 139,
+   "win_rate": 0.7482
+  }
+ },
+ "18_4": {
+  "train": {
+   "cagr": 0.0896,
+   "max_dd": -0.1306,
+   "calmar": 0.6862,
+   "sharpe": 0.6103,
+   "exposure": 0.3007,
+   "trades": 91,
+   "win_rate": 0.7253
+  },
+  "oos": {
+   "cagr": 0.1256,
+   "max_dd": -0.0669,
+   "calmar": 1.8773,
+   "sharpe": 1.0269,
+   "exposure": 0.2678,
+   "trades": 29,
+   "win_rate": 0.8276
+  },
+  "full": {
+   "cagr": 0.0967,
+   "max_dd": -0.1306,
+   "calmar": 0.7402,
+   "sharpe": 0.6809,
+   "exposure": 0.2942,
+   "trades": 120,
+   "win_rate": 0.75
+  }
+ },
+ "18_5": {
+  "train": {
+   "cagr": 0.0867,
+   "max_dd": -0.1138,
+   "calmar": 0.7617,
+   "sharpe": 0.6442,
+   "exposure": 0.2668,
+   "trades": 105,
+   "win_rate": 0.7143
+  },
+  "oos": {
+   "cagr": 0.134,
+   "max_dd": -0.0589,
+   "calmar": 2.2749,
+   "sharpe": 1.2174,
+   "exposure": 0.2388,
+   "trades": 34,
+   "win_rate": 0.8529
+  },
+  "full": {
+   "cagr": 0.0959,
+   "max_dd": -0.1138,
+   "calmar": 0.8429,
+   "sharpe": 0.742,
+   "exposure": 0.2612,
+   "trades": 139,
+   "win_rate": 0.7482
+  }
+ },
+ "20_4": {
+  "train": {
+   "cagr": 0.1006,
+   "max_dd": -0.1253,
+   "calmar": 0.8033,
+   "sharpe": 0.7105,
+   "exposure": 0.2862,
+   "trades": 92,
+   "win_rate": 0.75
+  },
+  "oos": {
+   "cagr": 0.1354,
+   "max_dd": -0.0669,
+   "calmar": 2.023,
+   "sharpe": 1.1581,
+   "exposure": 0.249,
+   "trades": 28,
+   "win_rate": 0.8571
+  },
+  "full": {
+   "cagr": 0.1074,
+   "max_dd": -0.1253,
+   "calmar": 0.8576,
+   "sharpe": 0.7849,
+   "exposure": 0.2788,
+   "trades": 120,
+   "win_rate": 0.775
+  }
+ },
+ "20_5": {
+  "train": {
+   "cagr": 0.0915,
+   "max_dd": -0.1078,
+   "calmar": 0.8493,
+   "sharpe": 0.7007,
+   "exposure": 0.2581,
+   "trades": 104,
+   "win_rate": 0.7212
+  },
+  "oos": {
+   "cagr": 0.1362,
+   "max_dd": -0.0533,
+   "calmar": 2.5543,
+   "sharpe": 1.3154,
+   "exposure": 0.2281,
+   "trades": 32,
+   "win_rate": 0.875
+  },
+  "full": {
+   "cagr": 0.1002,
+   "max_dd": -0.1078,
+   "calmar": 0.9303,
+   "sharpe": 0.8013,
+   "exposure": 0.2521,
+   "trades": 136,
+   "win_rate": 0.7574
+  }
+ },
+ "22_4": {
+  "train": {
+   "cagr": 0.0861,
+   "max_dd": -0.1253,
+   "calmar": 0.687,
+   "sharpe": 0.6012,
+   "exposure": 0.281,
+   "trades": 87,
+   "win_rate": 0.7356
+  },
+  "oos": {
+   "cagr": 0.1288,
+   "max_dd": -0.0669,
+   "calmar": 1.9244,
+   "sharpe": 1.2345,
+   "exposure": 0.2185,
+   "trades": 27,
+   "win_rate": 0.8519
+  },
+  "full": {
+   "cagr": 0.0944,
+   "max_dd": -0.1253,
+   "calmar": 0.7536,
+   "sharpe": 0.6949,
+   "exposure": 0.2685,
+   "trades": 114,
+   "win_rate": 0.7632
+  }
+ },
+ "22_5": {
+  "train": {
+   "cagr": 0.0857,
+   "max_dd": -0.1035,
+   "calmar": 0.8285,
+   "sharpe": 0.6548,
+   "exposure": 0.2478,
+   "trades": 100,
+   "win_rate": 0.71
+  },
+  "oos": {
+   "cagr": 0.1139,
+   "max_dd": -0.056,
+   "calmar": 2.0335,
+   "sharpe": 1.1079,
+   "exposure": 0.2156,
+   "trades": 30,
+   "win_rate": 0.8333
+  },
+  "full": {
+   "cagr": 0.0913,
+   "max_dd": -0.1035,
+   "calmar": 0.8817,
+   "sharpe": 0.7271,
+   "exposure": 0.2413,
+   "trades": 130,
+   "win_rate": 0.7385
+  }
+ },
+ "25_4": {
+  "train": {
+   "cagr": 0.0931,
+   "max_dd": -0.1332,
+   "calmar": 0.6984,
+   "sharpe": 0.6903,
+   "exposure": 0.2453,
+   "trades": 83,
+   "win_rate": 0.759
+  },
+  "oos": {
+   "cagr": 0.1056,
+   "max_dd": -0.059,
+   "calmar": 1.7903,
+   "sharpe": 0.9649,
+   "exposure": 0.2085,
+   "trades": 24,
+   "win_rate": 0.8333
+  },
+  "full": {
+   "cagr": 0.0955,
+   "max_dd": -0.1332,
+   "calmar": 0.7168,
+   "sharpe": 0.7336,
+   "exposure": 0.2379,
+   "trades": 107,
+   "win_rate": 0.7757
+  }
+ },
+ "25_5": {
+  "train": {
+   "cagr": 0.0892,
+   "max_dd": -0.116,
+   "calmar": 0.7686,
+   "sharpe": 0.7232,
+   "exposure": 0.2193,
+   "trades": 95,
+   "win_rate": 0.7263
+  },
+  "oos": {
+   "cagr": 0.1048,
+   "max_dd": -0.0526,
+   "calmar": 1.9928,
+   "sharpe": 1.0844,
+   "exposure": 0.1827,
+   "trades": 27,
+   "win_rate": 0.8519
+  },
+  "full": {
+   "cagr": 0.0922,
+   "max_dd": -0.116,
+   "calmar": 0.7949,
+   "sharpe": 0.7789,
+   "exposure": 0.212,
+   "trades": 122,
+   "win_rate": 0.7541
+  }
+ },
+ "30_4": {
+  "train": {
+   "cagr": 0.0823,
+   "max_dd": -0.1226,
+   "calmar": 0.6715,
+   "sharpe": 0.6585,
+   "exposure": 0.1959,
+   "trades": 73,
+   "win_rate": 0.8219
+  },
+  "oos": {
+   "cagr": 0.1057,
+   "max_dd": -0.0373,
+   "calmar": 2.8304,
+   "sharpe": 1.2548,
+   "exposure": 0.1432,
+   "trades": 17,
+   "win_rate": 0.9412
+  },
+  "full": {
+   "cagr": 0.0869,
+   "max_dd": -0.1226,
+   "calmar": 0.7089,
+   "sharpe": 0.7376,
+   "exposure": 0.1854,
+   "trades": 90,
+   "win_rate": 0.8444
+  }
+ },
+ "30_5": {
+  "train": {
+   "cagr": 0.0763,
+   "max_dd": -0.1175,
+   "calmar": 0.6493,
+   "sharpe": 0.6713,
+   "exposure": 0.1732,
+   "trades": 83,
+   "win_rate": 0.8193
+  },
+  "oos": {
+   "cagr": 0.0992,
+   "max_dd": -0.0301,
+   "calmar": 3.2963,
+   "sharpe": 1.3158,
+   "exposure": 0.1366,
+   "trades": 20,
+   "win_rate": 0.95
+  },
+  "full": {
+   "cagr": 0.0808,
+   "max_dd": -0.1175,
+   "calmar": 0.6876,
+   "sharpe": 0.7575,
+   "exposure": 0.1659,
+   "trades": 103,
+   "win_rate": 0.8447
+  }
+ }
+}

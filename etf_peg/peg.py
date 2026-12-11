@@ -82,13 +82,42 @@ from . import store
 #        亏损权重越大、对 PE 的低估越多（亏损股以负 E/P 进分母才是通行口径）。
 #        合计净利 ≤ 0 时 pe_all 无意义（负值/无穷），置 None 并提示改用 PB/PS。
 #        历史序列 etf_daily 新增 pe_all / pe_all_coverage 两列，靠升版重算补齐。
-CALC_VERSION = 11
+#   v12: 新增**静态 PE（LYR）** pe_static = Σw / Σ(w/PE_static_i)。
+#        个股分母是「上一完整财年归母净利」，与 TTM 口径并列：
+#        - A 股直接用东财 PE_LAR（实测与「市值 ÷ 上年年报归母净利」逐只相符）；
+#        - 港股无 PE_LAR，按年报股东应占溢利自算（生效日 = 期终 + 4 个月）。
+#        TTM 用滚动四季，静态用上一财年，两者差额反映「近期盈利变化方向」。
+#        历史序列 etf_daily 新增 pe_static 一列，靠升版重算补齐。
+CALC_VERSION = 12
 
 # 回填时某天「有市值的权重」低于此比例即视为行情残缺，跳过该日不写。
 # 港股快照 / 日 K 只回了一部分时，算出来的是几只股票的 PE——比没有值更糟，
 # 而且会覆盖掉实时分析刚写入的正确数据（021891 实测：2026-10-27 只有 6/50 只
 # 有行情，pe 从 22.24 被改写成 36.16、pe_all 从 37.25 改写成 45.19）。
 MIN_MC_COVERAGE = 0.5
+
+
+def history_incomplete(rows: List[dict]) -> bool:
+    """
+    快照里是否存在**口径不完整的老行**（v9 之前写入的数据）。
+
+    v9 起每行都会写 np_ttm（组合加权归母净利，与 deduct_ttm 对称）；
+    v9 之前的行该列为 NULL。问题在于增量判定原本只看「这一天在不在库里」，
+    这些老日期会被当成「已算满」永久跳过；而 backfill_etf 结尾又无条件写
+    CALC_VERSION，版本号一旦变成 11，`get_calc_version() < CALC_VERSION`
+    永远为 False，空洞再也不会被重算。
+
+    实测（510300）：pit 口径 2132 行里 2115 行缺扣非增速/扣非净利，
+    版本号却已经是 11 —— 只信版本号是发现不了这类空洞的。
+
+    所以完整性必须按字段判断：有 PE 却没有 np_ttm，就是 v9 之前的老行。
+    （只看 np_ttm 不看 deduct_ttm：组合合计扣非恰为 0 时后者合法为 NULL，
+    拿它当判据会让那一行永远被判为不完整、每次回填都重算。）
+    """
+    for r in rows:
+        if r.get("pe") is not None and r.get("np_ttm") is None:
+            return True
+    return False
 
 
 # --------------------------------------------------------------------------- #
@@ -101,6 +130,8 @@ class StockRow:
     weight: Optional[float] = None        # 占 ETF 净值比例 %
     price: Optional[float] = None
     pe_ttm: Optional[float] = None
+    # 静态 PE（LYR，v12）：分母是上一完整财年的归母净利，与 pe_ttm 并列
+    pe_static: Optional[float] = None
     mktcap: Optional[float] = None        # 总市值（元）
     np_ttm: Optional[float] = None        # TTM 归母净利润（元）
     np_ttm_prev: Optional[float] = None   # 去年同期 TTM 归母净利润（元）
@@ -119,6 +150,10 @@ class StockRow:
     market: Optional[str] = None      # 市场标识：1/0=A股，116=港股，105/106/107=美股
     # 近若干期的增速（与 fin_basis.growth_series 的期别一一对应）
     g_series: Optional[List[Optional[float]]] = None
+    # 每格**实际采用**的报告期标签（如「2026 年中报」）。仅港股有值：
+    # 港股财年/披露节奏与 A 股日历基准期不同，卡片若标基准期日期会让人误以为
+    # 该公司出了那一期的报告；A 股为 None，前端仍用统一的基准期日期。
+    series_labels: Optional[List[Optional[str]]] = None
     # 近若干期的 TTM 环比（本期 TTM 归母净利 vs 上一期 TTM 归母净利，与 g_series 同期别）
     qoq_ttm_series: Optional[List[Optional[float]]] = None
     # 近若干期的单季环比（单季归母净利 vs 上一单季，仅 A 股成分，与 g_series 同期别）
@@ -172,6 +207,11 @@ class ETFResult:
     pe_all: Optional[float] = None
     pe_all_coverage: Optional[float] = None   # 参与 PE_all 的权重 / 可估值权重 %
     pe_coverage: Optional[float] = None       # 盈利股口径（pe）的权重占比 %
+    # ---- 静态 PE（LYR，v12）----
+    # 个股分母是「上一完整财年归母净利」而不是滚动 TTM：分红/景气拐点期
+    # 两者会明显背离（TTM 已计入新财年，静态还停在旧年报）。
+    pe_static: Optional[float] = None
+    pe_static_coverage: Optional[float] = None  # 参与静态 PE 的权重占比 %
     g_ttm: Optional[float] = None         # 整体法 TTM 净利增速 %（正增长样本）
     g_latest: Optional[float] = None      # 整体法 最新报告期累计增速 %（正增长样本）
     g_all: Optional[float] = None         # 全样本（含负增长）整体法 TTM 增速 %，用于衡量剔除偏差
@@ -479,17 +519,29 @@ def _single_quarter(cums: List[Optional[float]], i: int,
 
 def quarterly_growth(codes: List[str], bases: List[str],
                      with_stocks: bool = False,
-                     weights: Optional[Dict[str, float]] = None):
+                     weights: Optional[Dict[str, float]] = None,
+                     as_of: Optional[str] = None):
     """
     按报告期逐期计算组合 TTM 同比增速，并派生两种环比。
+
+    as_of：港股时间线的截止时点，默认今天。只保留该时点之前已生效的财报
+    （按首次入库日/法定期限，不会前视），再按各公司自己的财报期数逐格取。
+    历史回填传该次分析的 as_of，序列就不会混进当时还没披露的报告。
+    A 股仍按统一基准期逐期取。
 
     返回 (series, per_stock)
       series    = [{period, label, g, g_valid, np_now, np_prev, qoq_ttm,
                     qoq_single, used, vused, total}]        组合口径（整体法）
       per_stock = {code: {"yoy": [...], "qoq_ttm": [...], "qoq_single": [...],
-                          "deduct": [...]}}
+                          "deduct": [...], "used_label": [...],
+                          "used_period": [...]}}
                   每只股票的逐期同比 / TTM 环比 / 单季环比 / 扣非同比
-                  （港股无扣非口径，"deduct" 整列为 None）
+                  （港股无扣非口径，"deduct" 整列为 None）。
+                  两个市场都按各公司自己的财报期由新到旧逐格取：
+                  used_period 是该格实际采用的期终日期，used_label 是可读期次名
+                  （港股用财报类型「2026 年中报」，A 股用「2026 年半年报」）。
+                  港股按财报份数排格，早期构造不出 TTM 的期仍保留期次、增速为 None。
+                  bases 只决定序列长度与组合层的参考标签。
 
     weights 为持仓权重（%）。传入时组合层全部按权重折算（全口径，含亏损与
     负增长）；不传则退化为等权相加（向后兼容）。
@@ -512,16 +564,51 @@ def quarterly_growth(codes: List[str], bases: List[str],
     for p in periods:
         fin[p] = store.load_fin_subset(p, a_codes)
 
-    # 港股：按公司财年构造 TTM 时间线（12/3/6/9 月年结都正确），逐基准期
-    # 取「该期披露截止日已生效」的最新条目——比旧逻辑（只在 06-30/12-31
-    # 基准期才有港股数据）更准，且 3 月年结公司不再整段丢失。
+    # 两个市场统一按各公司**自己的财报期数**由新到旧逐格取（第 0 格=最新一期，
+    # 第 1 格=上一期……），不再按基准期/截止日对齐——港股财年不统一、披露又晚，
+    # 按日历基准期对齐会出现「第二格跳过中报」或同一份年报占两格；A 股公司
+    # 也可能缺某一期。bases 只用来决定序列长度和组合层的参考标签。
     # 这里只读库不回源：近期财报由 analyze_etf 的拉取循环保证已入库。
+    # 港股时间线按公司财年构造（12/3/6/9 月年结都正确）。
     hk_tl: Dict[str, List[tuple]] = {}
     if hk_codes:
         try:
             hk_tl = hk.build_hk_ttm_timelines(hk_codes)
         except Exception:                                   # noqa: BLE001
             hk_tl = {}
+
+    # 港股每格实际采用的报告期 → 可读期次名（如「2026 年中报」）。
+    # 基准期是全市场统一的日历季度，而港股财年不统一、披露又晚，卡片若直接
+    # 标基准期日期会被误读成「该公司出了那一期报告」（03690 美团实测）。
+    # A 股没有 report_type 字段，用 report_label(期终) 生成中文期次名。
+    # 只查港股库已有的行，不改时间线 tuple 结构（下游按索引解包，别动）。
+    as_of_date = as_of or date.today().isoformat()
+    hk_label: Dict[str, Dict[str, str]] = {}
+    # 港股各公司**自己的财报期**（由新到旧），格子按财报份数排而不是按
+    # 「恰好能构造 TTM 的条目」排：上市早期缺上年年报/去年同期时 TTM 算不出，
+    # 但那份财报客观存在，期次必须占一格（02269 药明生物、01801 信达生物实测）。
+    hk_report_periods: Dict[str, List[str]] = {}
+    if hk_codes:
+        try:
+            for code, rows in store.HK.load_fin_rows(hk_codes).items():
+                hk_label[code] = {
+                    r["period"]: (hk.fy_label(r["period"], r.get("report_type"),
+                                              r.get("fiscal_year"))
+                                  if r.get("fiscal_year")
+                                  else (r.get("report_type") or r["period"]))
+                    for r in rows}
+                keep = []
+                for r in rows:
+                    span = hk._span_of(r.get("report_type"))
+                    if not span or r.get("parent_np") is None:
+                        continue
+                    e = date(*map(int, r["period"].split("-")))
+                    if hk._eff_date(e, span, r) <= as_of_date:
+                        keep.append(r["period"])
+                hk_report_periods[code] = sorted(set(keep), reverse=True)
+        except Exception:                                   # noqa: BLE001
+            hk_label = {}
+            hk_report_periods = {}
 
     series: List[dict] = []
     cum_comb: List[float] = []          # 每期组合累计归母净利（A 股全样本，已按权重折算）
@@ -530,32 +617,61 @@ def quarterly_growth(codes: List[str], bases: List[str],
     per_cum: Dict[str, List[Optional[float]]] = {c: [] for c in codes} if with_stocks else {}
     # 逐期扣非同比：港股没有扣非口径，整列 None（不是"缺数据"）
     per_deduct: Dict[str, List[Optional[float]]] = {c: [] for c in codes} if with_stocks else {}
+    # 逐期实际采用的报告期次 / 期终日期（两个市场都有值）
+    per_used: Dict[str, List[Optional[str]]] = {c: [] for c in codes} if with_stocks else {}
+    per_period: Dict[str, List[Optional[str]]] = {c: [] for c in codes} if with_stocks else {}
     # 持仓权重（%）：传入则组合层按权重折算；未传退化为等权（兼容旧调用）
     wmap = weights or {}
     use_w = bool(wmap)
 
-    for p in bases:
-        p_dl = ds.period_deadline(p).isoformat()   # 该基准期「已知」的截止日
+    # 只保留「截至 as_of 已生效」的条目（不会前视），再按期终由新到旧排成
+    # 各公司的 TTM 序列：A 股第 i 格取第 i 条；港股按财报份数取格、再由
+    # tl_by_period 找对应条目（找不到就只有期次、增速留空）。两条时间线
+    # tuple 结构完全一致，下游按索引解包不受影响。
+    a_tl: Dict[str, List[tuple]] = {}
+    if a_codes:
+        try:
+            a_tl = build_pit_timelines(fin, a_codes)
+        except Exception:                                   # noqa: BLE001
+            a_tl = {}
+    seq_by_code: Dict[str, List[tuple]] = {}
+    tl_by_period: Dict[str, Dict[str, tuple]] = {}
+    for c, tl in {**a_tl, **hk_tl}.items():
+        seq_by_code[c] = sorted((e for e in tl if e[0] <= as_of_date),
+                                key=lambda e: e[4], reverse=True)
+        tl_by_period[c] = {e[4]: e for e in seq_by_code[c]}
+
+    for i, p in enumerate(bases):
         now = pre = 0.0            # 全样本加权 TTM：含亏损与负增长
         vnow = vpre = 0.0          # 正增长样本（仅作对照）：只留增速 > 0 的
         cum = 0.0                  # 全样本加权累计归母净利（仅 A 股，单季环比用）
         used = vused = 0
-        fin_p = fin.get(p) or {}
         for c in codes:
             w = ((wmap.get(c) or 0.0) / 100.0) if use_w else 1.0
             is_hk = c in hk_tl
+            used_period: Optional[str] = None
             if is_hk:
-                entry = pit_as_of(hk_tl[c], p_dl)
-                ttm = entry[1] if entry else None
-                ttm_prev = entry[2] if entry else None
+                # 港股：格子按财报份数排，哪怕该期构造不出 TTM 也保留期次
+                rp = hk_report_periods.get(c) or []
+                used_period = rp[i] if i < len(rp) else None
+                entry = (tl_by_period.get(c, {}).get(used_period)
+                         if used_period else None)
             else:
-                ttm, ttm_prev = _ttm_for(fin, c, p)
-            g = ((ttm - ttm_prev) / abs(ttm_prev) * 100.0
-                 if (ttm is not None and ttm_prev) else None)
-            # 累计归母净利（A 股口径）：parent_np 为报告期累计值
+                seq = seq_by_code.get(c) or []
+                entry = seq[i] if i < len(seq) else None
+                used_period = entry[4] if entry else None
+            ttm = entry[1] if entry else None
+            ttm_prev = entry[2] if entry else None
+            used_lbl: Optional[str] = None
+            if used_period:
+                used_lbl = (hk_label.get(c, {}).get(used_period) or used_period) \
+                    if is_hk else report_label(used_period)
+            g = (entry[3] if entry else None)
+            # 累计归母净利（A 股口径）：按该股本格实际采用的期取累计值，
+            # 不能用 bases[i]——公司缺期时会错配到别的报告
             cum_c = None
-            if not is_hk:
-                row_c = fin_p.get(c)
+            if not is_hk and used_period:
+                row_c = (fin.get(used_period) or {}).get(c)
                 if row_c and row_c.get("parent_np") is not None:
                     cum_c = row_c["parent_np"]
             if cum_c is not None:
@@ -564,13 +680,16 @@ def quarterly_growth(codes: List[str], bases: List[str],
                 per_yoy[c].append(g)
                 per_ttm[c].append(ttm)
                 per_cum[c].append(cum_c)
+                per_used[c].append(used_lbl)
+                per_period[c].append(used_period)
                 if is_hk:
                     per_deduct[c].append(None)      # 港股不披露扣非
                 else:
-                    d_ttm, d_prev = _ttm_for(fin, c, p, "deduct_np")
+                    d_now = entry[7] if entry else None
+                    d_prev = entry[8] if entry else None
                     per_deduct[c].append(
-                        ((d_ttm - d_prev) / abs(d_prev) * 100.0)
-                        if (d_ttm is not None and d_prev) else None)
+                        ((d_now - d_prev) / abs(d_prev) * 100.0)
+                        if (d_now is not None and d_prev) else None)
             if ttm is None or ttm_prev is None:
                 continue
             now += w * ttm
@@ -597,15 +716,26 @@ def quarterly_growth(codes: List[str], bases: List[str],
 
     # ---- 派生环比（序列由新到旧，环比 = 本期 vs 上一期） ----
     n = len(series)
+    # 组合层各股第 i 期可能落在不同日历季度，用占比最高的期终作为该格的
+    # 代表期做跨年判断（A 股通常一致；港股不参与单季口径）。
+    comb_period: List[Optional[str]] = []
+    for i in range(n):
+        cnt: Dict[str, int] = {}
+        if with_stocks:
+            for c in a_codes:
+                k = per_period[c][i]
+                if k:
+                    cnt[k] = cnt.get(k, 0) + 1
+        comb_period.append(max(cnt, key=cnt.get) if cnt else bases[i])
     for i in range(n):
         qoq_ttm = None
         if i + 1 < n:
             qoq_ttm = _qoq(series[i]["np_now"], series[i + 1]["np_now"])
         series[i]["qoq_ttm"] = qoq_ttm
         series[i]["qoq_single"] = _qoq(
-            _single_quarter(cum_comb, i, series[i]["period"]),
+            _single_quarter(cum_comb, i, comb_period[i]),
             _single_quarter(cum_comb, i + 1,
-                            series[i + 1]["period"] if i + 1 < n else None))
+                            comb_period[i + 1] if i + 1 < n else None))
 
     if not with_stocks:
         return series, None
@@ -621,41 +751,51 @@ def quarterly_growth(codes: List[str], bases: List[str],
             if i + 1 < n:
                 qoq_ttm_l[i] = _qoq(ttm_list[i], ttm_list[i + 1])
             qoq_single_l[i] = _qoq(
-                _single_quarter(cum_list, i, series[i]["period"]),
+                _single_quarter(cum_list, i, per_period[c][i]),
                 _single_quarter(cum_list, i + 1,
-                                series[i + 1]["period"] if i + 1 < n else None))
+                                per_period[c][i + 1] if i + 1 < n else None))
         per[c] = {"yoy": yoy, "qoq_ttm": qoq_ttm_l, "qoq_single": qoq_single_l,
-                  "deduct": per_deduct[c]}
+                  "deduct": per_deduct[c], "used_label": per_used[c],
+                  "used_period": per_period[c]}
     return series, per
 
 
-def stock_fin_series(codes: List[str], bases: List[str]) -> Dict[str, List[Optional[dict]]]:
+def stock_fin_series(codes: List[str], bases: List[str],
+                     used_periods: Optional[Dict[str, List[Optional[str]]]] = None
+                     ) -> Dict[str, List[Optional[dict]]]:
     """
-    每只股票在 series_bases 各报告期的财务快照（累计口径，与 g_series 同期别）。
-    返回 {code: [row_or_None, ...]}，与 bases 一一对齐；row 含
+    每只股票逐格的财务快照（累计口径，与 g_series / used_label 同期别）。
+
+    used_periods 来自 quarterly_growth，给出各股每格**实际采用**的期终日期
+    （两个市场都按各自财报期数取）；不传时退回全市场统一的 bases，兼容旧调用。
+    返回 {code: [row_or_None, ...]}，长度与 bases 一致；row 含
     np / np_yoy / revenue / eps / roe / div_yield 六项。
     A 股读 A 股库、港股读港股库（字段同名，各自 save_fin 后入库）。
     """
     out: Dict[str, List[Optional[dict]]] = {c: [None] * len(bases) for c in codes}
-    a_codes = [c for c in codes if store.market_of(None, c) is store.A]
-    hk_codes = [c for c in codes if store.market_of(None, c) is store.HK]
-    for i, p in enumerate(bases):
-        for lib, cs in ((store.A, a_codes), (store.HK, hk_codes)):
-            if not cs:
+    hk_set = {c for c in codes if store.market_of(None, c) is store.HK}
+    # 按 (市场, 期终) 分组批量查，避免逐股逐期发 N×期数 次查询
+    want: Dict[Tuple[bool, str], List[Tuple[str, int]]] = {}
+    for c in codes:
+        periods = (used_periods or {}).get(c) or bases
+        for i, p in enumerate(periods[:len(bases)]):
+            if p:
+                want.setdefault((c in hk_set, p), []).append((c, i))
+    for (is_hk, p), slots in want.items():
+        lib = store.HK if is_hk else store.A
+        rows = lib.load_fin_subset(p, sorted({c for c, _ in slots}))
+        for c, i in slots:
+            r = rows.get(c)
+            if not r:
                 continue
-            rows = lib.load_fin_subset(p, cs)
-            for c in cs:
-                r = rows.get(c)
-                if not r:
-                    continue
-                out[c][i] = {
-                    "np": r.get("parent_np"),
-                    "np_yoy": r.get("np_yoy"),
-                    "revenue": r.get("revenue"),
-                    "eps": r.get("eps"),
-                    "roe": r.get("roe"),
-                    "div_yield": r.get("dividend_rate"),
-                }
+            out[c][i] = {
+                "np": r.get("parent_np"),
+                "np_yoy": r.get("np_yoy"),
+                "revenue": r.get("revenue"),
+                "eps": r.get("eps"),
+                "roe": r.get("roe"),
+                "div_yield": r.get("dividend_rate"),
+            }
     return out
 
 
@@ -887,6 +1027,25 @@ def analyze_etf(etf_code: str, etf_name: str = "",
         res.warn = "未获取到该 ETF 的持仓明细（可能是新成立基金或债券/商品类 ETF）"
         return res
 
+    # ---- 港股财报先刷新，再算逐期序列 ----
+    # quarterly_growth / stock_fin_series / build_hk_ttm_timelines 全部读库：
+    # 若先算序列后拉取，本次分析刚抓到的财报（如当天披露的三季报）要等
+    # 下一次分析才会进近 N 期卡片，主行却已用上——两头不一致（00981 实测）。
+    # A 股没有这个问题：load_financials 的家数探活在序列之前已把最新期刷进库。
+    hk_codes = [s["code"] for s in stocks
+                if store.market_of(s.get("market"), s["code"]) is store.HK]
+    if hk_codes:
+        try:
+            # depth=6（6 个季度基准期）：四季期口径下足够覆盖最新一期 +
+            # 其 TTM 依赖 + prev 依赖；首批调用会触发 v3 重拉（补财报
+            # 类型字段），之后永久缓存。纯 A 股 ETF 零开销。
+            for p in hk.hk_fin_periods(depth=6):
+                got = hk.fetch_hk_financials(p)
+                if got:
+                    fin.setdefault(p, {}).update(got)   # 5 位与 6 位代码不会撞
+        except Exception:                               # noqa: BLE001
+            pass                                        # 港股不可用时退化为「只算 A 股」
+
     # 近 N 个报告期各自的组合增速 + 每只股票的逐期增速 / 环比 / 财务快照
     per_stock_series: Optional[Dict[str, dict]] = None
     fin_series_map: Optional[Dict[str, List[Optional[dict]]]] = None
@@ -896,10 +1055,14 @@ def analyze_etf(etf_code: str, etf_name: str = "",
             bases = series_bases(series_quarters)
             sers, per_stock_series = quarterly_growth(
                 [s["code"] for s in stocks], bases, with_stocks=True,
-                weights={s["code"]: s.get("weight") or 0 for s in stocks})
+                weights={s["code"]: s.get("weight") or 0 for s in stocks},
+                as_of=as_of or date.today().isoformat())
             res.growth_series = sers
             basis["series_bases"] = bases
-            fin_series_map = stock_fin_series([s["code"] for s in stocks], bases)
+            used_periods = {c: (v or {}).get("used_period")
+                            for c, v in (per_stock_series or {}).items()}
+            fin_series_map = stock_fin_series([s["code"] for s in stocks], bases,
+                                              used_periods=used_periods)
         except Exception:                               # noqa: BLE001
             res.growth_series, per_stock_series, fin_series_map = None, None, None
 
@@ -930,22 +1093,9 @@ def analyze_etf(etf_code: str, etf_name: str = "",
 
     # ---- 港股：东财估值库没有港股 PE，自己算「当日市值 ÷ TTM 股东应占溢利」----
     # 与 A 股完全同口径（A 股也是 mktcap / np_ttm），所以下面只多一个数据来源，
-    # 不加任何特例分支。只有持仓里真有港股时才发请求，纯 A 股 ETF 零额外开销。
-    hk_codes = [s["code"] for s in stocks
-                if store.market_of(s.get("market"), s["code"]) is store.HK]
+    # 不加任何特例分支。财报已在序列计算之前刷新（见 analyze_etf 开头的港股块）。
     hk_mc: Dict[str, Optional[float]] = {}
     hk_close: Dict[str, Optional[float]] = {}
-    if hk_codes:
-        try:
-            # depth=6（6 个季度基准期）：四季期口径下足够覆盖最新一期 +
-            # 其 TTM 依赖 + prev 依赖；首批调用会触发 v3 重拉（补财报
-            # 类型字段），之后永久缓存。纯 A 股 ETF 零开销。
-            for p in hk.hk_fin_periods(depth=6):
-                got = hk.fetch_hk_financials(p)
-                if got:
-                    fin.setdefault(p, {}).update(got)   # 5 位与 6 位代码不会撞
-        except Exception:                               # noqa: BLE001
-            pass                                        # 港股不可用时退化为「只算 A 股」
     hk_d = None
     try:
         # 上游行情挂了会退回库里最近的快照（可能滞后几天），日期随结果返回，
@@ -953,10 +1103,10 @@ def analyze_etf(etf_code: str, etf_name: str = "",
         hk_d = hk.ensure_hk_market_snapshot()
         if hk_d:
             m = store.HK.load_stock_pe(hk_codes, hk_d, hk_d)
-            # cell = (pe_ttm, mktcap, close, pb, ps, pcf)。close 一并取出：
+            # cell = (pe_ttm, mktcap, close, pb, ps, pcf, pe_lar)。close 一并取出：
             # 港股不在 A 股实时行情里，不补的话股价一栏是空的
-            hk_mc = {c: ((m.get(c) or {}).get(hk_d) or (None,) * 6)[1] for c in m}
-            hk_close = {c: ((m.get(c) or {}).get(hk_d) or (None,) * 6)[2]
+            hk_mc = {c: ((m.get(c) or {}).get(hk_d) or (None,) * 7)[1] for c in m}
+            hk_close = {c: ((m.get(c) or {}).get(hk_d) or (None,) * 7)[2]
                         for c in m}
     except Exception:                               # noqa: BLE001
         hk_mc = {}
@@ -973,9 +1123,12 @@ def analyze_etf(etf_code: str, etf_name: str = "",
             m = store.load_stock_pe([s["code"] for s in stocks
                                      if s["code"] not in set(hk_codes)], pe_date, pe_date)
             for c, days in m.items():
-                cell = days.get(pe_date) or (None,) * 6
+                cell = days.get(pe_date) or (None,) * 7
                 val_src[c] = {"pe": cell[0], "mktcap": cell[1],
-                              "pb": cell[3], "ps": cell[4], "pcf": cell[5]}
+                              "pb": cell[3], "ps": cell[4], "pcf": cell[5],
+                              # 静态 PE（LYR，东财 PE_LAR）：实测与「市值 ÷ 上年
+                              # 年报归母净利」逐一相符，直接当个股静态 PE 用
+                              "pe_lar": cell[6]}
     except Exception:                               # noqa: BLE001
         pe_date = None
     res.pe_date = pe_date
@@ -1018,6 +1171,14 @@ def analyze_etf(etf_code: str, etf_name: str = "",
             timelines.update(hk.build_hk_ttm_timelines(hk_codes))
         except Exception:                               # noqa: BLE001
             pass                                        # 构造失败退化为「该股无 TTM」
+    # 静态 PE（LYR，v12）的年报净利时间线：只有港股需要。
+    # A 股直接用东财 PE_LAR（东财估值库里已含），港股库的该字段恒为 NULL。
+    hk_static: Dict[str, List[tuple]] = {}
+    if hk_codes:
+        try:
+            hk_static = hk.build_hk_static_timelines(hk_codes)
+        except Exception:                               # noqa: BLE001
+            hk_static = {}                              # 失败退化为「港股无静态 PE」
     used_periods: Dict[str, int] = {}
 
     # 股息率：A 股用分红明细（近 12 个月滚动窗口），港股用财报 dps。
@@ -1059,6 +1220,9 @@ def analyze_etf(etf_code: str, etf_name: str = "",
             rev_ttm = op_ttm = None
             dnp_ttm = dnp_ttm_prev = None
             g_latest = fin_date = None
+            # 统一口径下港股成分股常常「没有这一期」（港股财年不统一、多数只披露
+            # 中报/年报），下面 PB/股息/EV 仍会读 fin_row，必须给个空字典兜底
+            fin_row = {}
 
         # PE = 实时总市值 ÷ 该股「最新已披露」的 TTM 归母净利。
         # 与增速共用同一期财报，保证同源同基准；实测与东财 PE_TTM 完全一致。
@@ -1068,6 +1232,21 @@ def analyze_etf(etf_code: str, etf_name: str = "",
         vs = val_src.get(code) or {}
         if pe is None or pe <= 0:                 # 兜底：东财估值库 → 行情动态 PE
             pe = vs.get("pe") or q.get("pe_ttm")
+
+        # 静态 PE（LYR，v12）：分母 = 上一完整财年的归母净利。
+        # A 股：东财 PE_LAR 就是「总市值 ÷ 上年年报归母净利」，用它反推出
+        #       年报净利，再除当日市值——这样与 pe_ttm 用的是同一天的市值。
+        # 港股：按年报时间线取最近已披露财年的股东应占溢利（法定披露日生效）。
+        st_np = None
+        if vs.get("pe_lar") and vs.get("mktcap") and vs["mktcap"] > 0:
+            st_np = vs["mktcap"] / vs["pe_lar"]
+        if st_np is None:
+            st_hit = pit_as_of(hk_static.get(code), as_of_date)
+            if st_hit:
+                st_np = st_hit[1]
+        pe_static = (mc / st_np) if (mc and st_np and st_np > 0) else None
+        if pe_static is None and vs.get("pe_lar") and vs["pe_lar"] > 0:
+            pe_static = vs["pe_lar"]      # 无当日市值：退回快照值（滞后 1~2 天）
 
         # ---- 多指标（PB / PS / 净资产 / 股息 / EV）----
         # PB：A 股直接用东财 PB_MRQ（与 PE 同源）；净资产反推 = 市值 / PB。
@@ -1117,6 +1296,7 @@ def analyze_etf(etf_code: str, etf_name: str = "",
             weight=s.get("weight"),
             price=q.get("price") or hk_close.get(code),
             pe_ttm=pe,
+            pe_static=pe_static,
             mktcap=mc,
             np_ttm=np_ttm,
             np_ttm_prev=np_ttm_prev,
@@ -1127,12 +1307,17 @@ def analyze_etf(etf_code: str, etf_name: str = "",
             g_deduct=g_deduct,
             fin_period=base_p,
             # 港股财报自带类型（如「2025年年报」），按公司财年显示；
-            # A 股 fin 行没有该字段，退回日历标签
-            fin_label=((fin_row.get("report_type") if base_p else None)
+            # 年份按财年结束年重算（fy_label），避免定稿期标签停在旧口径；
+            # A 股 fin 行没有这两个字段，退回日历标签
+            fin_label=((hk.fy_label(base_p, fin_row.get("report_type"),
+                                    fin_row.get("fiscal_year"))
+                        if (base_p and fin_row.get("fiscal_year"))
+                        else (fin_row.get("report_type") if base_p else None))
                        or (report_label(base_p) if base_p else None)),
             fin_date=fin_date,
             market=s.get("market"),
             g_series=((per_stock_series or {}).get(code) or {}).get("yoy"),
+            series_labels=((per_stock_series or {}).get(code) or {}).get("used_label"),
             qoq_ttm_series=((per_stock_series or {}).get(code) or {}).get("qoq_ttm"),
             qoq_single_series=((per_stock_series or {}).get(code) or {}).get("qoq_single"),
             g_deduct_series=((per_stock_series or {}).get(code) or {}).get("deduct"),
@@ -1234,6 +1419,19 @@ def analyze_etf(etf_code: str, etf_name: str = "",
     if a_den > 0:
         res.pe_all = a_num / a_den
     res.pe_all_coverage = (a_num / w_sum * 100.0) if w_sum > 0 else None
+
+    # ---- 静态 PE（LYR，v12）：与 pe 同一套「加权调和平均」结构 --------------
+    # 只把个股分母从滚动四季（TTM）换成上一完整财年（LYR）。
+    # 同样只收 PE>0 的样本：年报亏损股在静态口径下依然无法给出有意义的 PE。
+    st_num = st_den = 0.0
+    for r in rows:
+        w = r.weight
+        if w and w > 0 and r.pe_static and r.pe_static > 0:
+            st_num += w
+            st_den += w / r.pe_static
+    if st_den > 0:
+        res.pe_static = st_num / st_den
+    res.pe_static_coverage = (st_num / w_sum * 100.0) if w_sum > 0 else None
 
     # ---- 整体法增速（全口径 + 持仓权重加权）--------------------------------
     # 全部成分股都计入（亏损股、负增长股不剔除），并按持仓权重折算：
@@ -1470,6 +1668,7 @@ def analyze_etf(etf_code: str, etf_name: str = "",
 
             pl: Dict[str, dict] = {}
             for key, cur in (("pe", res.pe), ("pe_all", res.pe_all),
+                             ("pe_static", res.pe_static),
                              ("pb", res.pb), ("ps", res.ps)):
                 if cur is None:
                     continue
@@ -1525,6 +1724,13 @@ def analyze_etf(etf_code: str, etf_name: str = "",
         try:
             d = asdict(res)
             d.pop("stocks", None)
+            # record_daily 的列名与 ETFResult 字段名不一致：np_ttm 列读的是
+            # np_ttm、g_deduct 列读的是 g_deduct，而 dataclass 里叫 np_ttm_sum /
+            # g_deduct_ttm。不补齐这两个 key，每次分析写入的当天行 np_ttm /
+            # g_deduct 都是 NULL——历史曲线最新一天缺扣非点，且增量判定会把
+            # 它当成口径不完整的老行，天天触发重算。
+            d["np_ttm"] = d.get("np_ttm_sum")
+            d["g_deduct"] = d.get("g_deduct_ttm")
             # v10：当天两套口径的持仓是同一套（都是最新一期），值相同，双写
             store.record_daily([dict(d, basis="fixed"), dict(d, basis="pit")])
         except Exception:                               # noqa: BLE001
@@ -1555,6 +1761,7 @@ def aggregate_history(rows: List[dict], by: str = "month") -> List[dict]:
             cur = {"key": k, "date": r["date"], "pe": r.get("pe"),
                    "pe_all": r.get("pe_all"),
                    "pe_all_coverage": r.get("pe_all_coverage"),
+                   "pe_static": r.get("pe_static"),
                    "g_ttm": r.get("g_ttm"), "g_all": r.get("g_all"),
                    "peg": r.get("peg"), "coverage": r.get("coverage"),
                    "pb": r.get("pb"), "ps": r.get("ps"),
@@ -1564,21 +1771,26 @@ def aggregate_history(rows: List[dict], by: str = "month") -> List[dict]:
                    "g_deduct": r.get("g_deduct"), "deduct_peg": r.get("deduct_peg"),
                    "n_valid": r.get("n_valid"), "n_total": r.get("n_total"),
                    "report_date": r.get("report_date"), "days": 1,
+                   "rsi14": r.get("rsi14"), "adx14": r.get("adx14"),
+                   "pos20": r.get("pos20"), "dd120": r.get("dd120"),
                    "pe_lo": r.get("pe"), "pe_hi": r.get("pe"),
                    "pe_all_lo": r.get("pe_all"), "pe_all_hi": r.get("pe_all"),
+                   "pe_static_lo": r.get("pe_static"), "pe_static_hi": r.get("pe_static"),
                    "peg_lo": r.get("peg"), "peg_hi": r.get("peg")}
         else:
             cur["date"] = r["date"]
             for f in ("pe", "pe_all", "pe_all_coverage", "g_ttm", "g_all",
-                      "peg", "coverage", "pb", "ps",
+                      "pe_static", "peg", "coverage", "pb", "ps",
                       "div_yield", "deduct_ttm", "np_ttm", "deduct_pe",
-                      "g_deduct", "deduct_peg"):
+                      "g_deduct", "deduct_peg", "rsi14", "adx14", "pos20",
+                      "dd120"):
                 if r.get(f) is not None:
                     cur[f] = r[f]
             cur["n_valid"], cur["n_total"] = r.get("n_valid"), r.get("n_total")
             cur["report_date"] = r.get("report_date")
             cur["days"] += 1
             for f, lo, hi in (("pe", "pe_lo", "pe_hi"), ("pe_all", "pe_all_lo", "pe_all_hi"),
+                              ("pe_static", "pe_static_lo", "pe_static_hi"),
                               ("peg", "peg_lo", "peg_hi")):
                 v = r.get(f)
                 if v is None:
@@ -1622,11 +1834,12 @@ def backfill_etf(etf_code: str, days: int = 180, on_stage=None,
     # 口径版本升级：历史快照是旧口径算的，必须整体重算。
     # 必须在增量判定之前，否则旧日期会被当成「已算过」而跳过。
     # v10：两套序列各记版本，任一落后就整体重算（重算会同时补齐两套）。
+    upgraded = False
     if not force:
         try:
             if (store.get_calc_version(etf_code, "fixed") < CALC_VERSION
                     or store.get_calc_version(etf_code, "pit") < CALC_VERSION):
-                force = True
+                force = upgraded = True
                 tell(1, "计算口径已升级，重算全部历史…")
         except Exception:                           # noqa: BLE001
             pass
@@ -1641,6 +1854,12 @@ def backfill_etf(etf_code: str, days: int = 180, on_stage=None,
     today = date.today()
     if years:
         days = int(years * 365)
+    if upgraded:
+        # 口径升级必须一次覆盖**全部历史**：只重算调用方请求的那一段时，
+        # 更早的行（新列恒为 NULL）不会被动到，而结尾照样会把版本号写成
+        # 新版本，之后增量回填再也补不上这些空洞（v12 的 pe_static 就是
+        # 这样丢的：手动回填 180 天 → 只补最近半年，2018~2025 全是空）。
+        days = max(days, 3650)
     # 个股每日 PE 上游最早只到 2018-01-02，再往前没有数据，直接截断到可用边界
     floor = date(*map(int, ds.pe_history_earliest().split("-")))
     start = max(today - timedelta(days=days), floor)
@@ -1793,8 +2012,12 @@ def backfill_etf(etf_code: str, days: int = 180, on_stage=None,
             # 残缺快照（有效样本 < 3 只）不算「已算满」：这类日期是当天港股数据
             # 残缺时算出来的（如 513180 某天只有 1 只有效样本、PE 高达 150 倍），
             # 必须重算。n_valid 为 None 是旧数据，不据此判定，保持原样。
+            # 但「口径不完整」的老行（有 pe、没有 np_ttm）不算已算满：
+            # 否则 v9 之前的空洞会被「日期已在库里」挡住，永远不会重算。
             _hs |= {r["date"] for r in hist
-                    if r.get("n_valid") is None or r["n_valid"] >= 3}
+                    if (r.get("n_valid") is None or r["n_valid"] >= 3)
+                    and r.get("pe") is not None
+                    and r.get("np_ttm") is not None}
             _ds |= {r["date"] for r in hist if r.get("div_calc")}
     pit_start = min((ds.period_deadline(r) for r in rep_dates), default=None)
     pit_start_s = str(pit_start) if pit_start else None
@@ -1914,6 +2137,14 @@ def backfill_etf(etf_code: str, days: int = 180, on_stage=None,
             timelines.update(hk.build_hk_ttm_timelines(hk_codes))
         except Exception:                               # noqa: BLE001
             pass                                        # 构造失败退化为「该股无 TTM」
+    # 静态 PE（LYR，v12）：A 股用 stock_pe 里的东财 PE_LAR（当行自带），
+    # 港股没有该字段，按年报股东应占溢利构造时间线自算。
+    hk_static: Dict[str, List[tuple]] = {}
+    if hk_codes:
+        try:
+            hk_static = hk.build_hk_static_timelines(hk_codes)
+        except Exception:                               # noqa: BLE001
+            hk_static = {}
 
     # ---- 6. 逐交易日计算 --------------------------------------------------
     etf_name = etf_code
@@ -1941,6 +2172,8 @@ def backfill_etf(etf_code: str, days: int = 180, on_stage=None,
         pe_num = pe_den = 0.0                     # PE 用：所有盈利股
         # 全样本整体法（v11）：分母累加 w·NP/MC，亏损股以负值自动扣减
         pe_all_num = pe_all_den = 0.0
+        # 静态 PE（LYR，v12）：分母用上一完整财年净利，结构同 pe
+        pe_st_num = pe_st_den = 0.0
         mc_num = 0.0                              # 当日有市值的权重（行情残缺判定）
         w_sum = 0.0                               # coverage 用：有效样本（PE>0 且正增长）
         np_now = np_pre = 0.0                     # 增速：全口径加权 TTM
@@ -2015,6 +2248,20 @@ def backfill_etf(etf_code: str, days: int = 180, on_stage=None,
             if pe is not None and pe > 0:
                 pe_num += w
                 pe_den += w / pe
+            # 静态 PE（LYR，v12）：A 股取当日东财 PE_LAR（= 市值 ÷ 上年年报归母
+            # 净利，元组末尾已随行载入）；港股没有该字段，用年报时间线自算。
+            # 位置刻意放在 hit 之后：与上面的 pe 用**同一批成分股**
+            # （当日已有 PIT 财报的持仓），两条曲线才能直接对照；
+            # 代价是当年尚无财报的次新股不参与，2018 年前后覆盖率略低。
+            pe_s = cell[6] if cell else None
+            if pe_s is None or pe_s <= 0:
+                st_hit = pit_as_of(hk_static.get(c), d)
+                if (st_hit and st_hit[1] and st_hit[1] > 0
+                        and cell and cell[1] and cell[1] > 0):
+                    pe_s = cell[1] / st_hit[1]
+            if pe_s is not None and pe_s > 0:
+                pe_st_num += w
+                pe_st_den += w / pe_s
             # 含亏损口径：亏损股照样计入，只是把负净利加进分母。
             # 必须用自算的 市值/净利（不能用东财兜底 PE），否则负 PE 无法进分母。
             if np_ttm is not None and cell and cell[1] and cell[1] > 0:
@@ -2065,6 +2312,8 @@ def backfill_etf(etf_code: str, days: int = 180, on_stage=None,
             # 含亏损整体法：合计净利 <= 0 时无定义（与实时分析同口径）
             "pe_all": (pe_all_num / pe_all_den) if pe_all_den > 0 else None,
             "pe_all_coverage": (pe_all_num / w_avail * 100.0) if w_avail else None,
+            # 静态 PE（LYR）：只含年报盈利（PE_static>0）的样本
+            "pe_static": (pe_st_num / pe_st_den) if pe_st_den > 0 else None,
             "g_ttm": g, "g_all": g_eq,
             "peg": (pe_etf / g) if (g and g > 0) else None,
             "coverage": (w_sum / w_avail * 100.0) if w_avail else 0.0,
@@ -2112,9 +2361,13 @@ def backfill_etf(etf_code: str, days: int = 180, on_stage=None,
 
     if out:
         store.record_daily(out)
-    # 记录本次口径版本：两套序列各自独立，版本一致才只做增量
-    store.set_calc_version(etf_code, CALC_VERSION, "fixed")
-    store.set_calc_version(etf_code, CALC_VERSION, "pit")
+    # 只有「本次把区间内全部日期都算过」才记录口径版本。
+    # 增量回填只补了新日期，旧日期可能仍是旧口径的空洞；若照样写版本号，
+    # get_calc_version() < CALC_VERSION 会一直是 False，这些空洞永远不再重算
+    # （510300 实测：版本已标 11，pit 2132 行里仍有 2115 行缺扣非增速/净利）。
+    if out and len(todo_dates) >= len(dates):
+        store.set_calc_version(etf_code, CALC_VERSION, "fixed")
+        store.set_calc_version(etf_code, CALC_VERSION, "pit")
     tell(100, f"完成，写入 {len(out)} 行（{len(todo_dates)} 天 × 双口径）")
     return len(out)
 
@@ -2203,6 +2456,10 @@ def analyze_many(etf_list: List[dict], growth_mode: str = "ttm",
                           warn=f"计算失败：{exc}", report_date=None, fin_period=None)
         d = asdict(r)
         d.pop("stocks", None)
+        # 与 analyze_etf 的 record 段同理：record_daily 读 np_ttm / g_deduct，
+        # dataclass 字段却是 np_ttm_sum / g_deduct_ttm，补齐避免当天行为 NULL
+        d["np_ttm"] = d.get("np_ttm_sum")
+        d["g_deduct"] = d.get("g_deduct_ttm")
         d["market_cap"] = etf.get("market_cap")
         d["price"] = etf.get("price")
         d["pct"] = etf.get("pct")
@@ -2259,14 +2516,46 @@ def estimate_day_pct(stocks) -> dict:
     按最新定期报告持仓成分股 × 当日实时涨跌 × 权重加权，估算基金当日涨跌
     （天天基金盘中估值口径，现金/债券等非股票部分按 0 贡献）。
     stocks 为 ETFResult.stocks（dict 列表：code/weight/market）。
-    返回 {pct, coverage, n_used, n_total}：
-      pct       = 基金整体估算涨跌 %（Σ(w_i×pct_i)/100）
+
+    「当日」必须是真当日：行情优先走按成分股批量拉取的小接口（ulist）。
+    全市场 clist 要翻 60 页，被限流时整批失败，只能退回旧快照，会把昨天的
+    涨跌当成今天的——003096 在 12-01 显示 +1.67%，而当日前三大权重实际
+    跌 4%~6%。小接口同样不可用时，只接受「今天的、30 分钟以内」的快照，
+    否则直接不给预测，宁缺毋错。
+
+    返回 {pct, coverage, n_used, n_total, asof, note}：
+      pct       = 基金整体估算涨跌 %（Σ(w_i×pct_i)/100），不可靠时为 None
       coverage  = 参与估算的权重占比 %（停牌/美股/无数据成分不计入）
+      asof      = 行情时间（YYYY-MM-DD HH:MM:SS）
+      note      = 无法估算时的原因
     """
-    quotes = ds.fetch_realtime_quotes()
+    a_codes = [s.get("code") for s in stocks
+               if s.get("code") and str(s["code"]).isdigit()
+               and len(str(s["code"])) == 6]
     hk_codes = [s.get("code") for s in stocks
                 if store.market_of(s.get("market"), s.get("code")) is store.HK]
     hk_pct = ds.fetch_hk_realtime_pct(hk_codes)
+
+    a_pct: Dict[str, float] = {}
+    asof: Optional[str] = None
+    note = ""
+    try:
+        for code, q in ds.fetch_quotes_by_codes(a_codes).items():
+            if q.get("pct") is not None:
+                a_pct[code] = q["pct"]
+        asof = ds._now()
+    except Exception:                                   # noqa: BLE001
+        qasof, age = ds.quotes_asof(), ds.cache_age("quotes")
+        fresh_today = (qasof and qasof[:10] == date.today().isoformat()
+                       and age is not None and age <= 1800)
+        if fresh_today:
+            for code, q in ds.fetch_realtime_quotes().items():
+                if q.get("pct") is not None:
+                    a_pct[code] = q["pct"]
+            asof = qasof
+        else:
+            note = "实时行情不可用，暂不估算"
+
     num = 0.0
     den = 0.0
     n_used = 0
@@ -2275,16 +2564,16 @@ def estimate_day_pct(stocks) -> dict:
         w = s.get("weight") or 0.0
         if w <= 0:
             continue
-        p = None
-        q = quotes.get(code)
-        if q and q.get("pct") is not None:
-            p = q["pct"]
-        elif code in hk_pct:
-            p = hk_pct[code]
+        p = a_pct.get(code)
+        if p is None:
+            p = hk_pct.get(code)
         if p is None:
             continue
         num += w * p
         den += w
         n_used += 1
-    pct = (num / 100.0) if den > 0 else None
-    return {"pct": pct, "coverage": den, "n_used": n_used, "n_total": len(stocks)}
+    if not a_pct and not hk_pct:
+        note = note or "成分股行情缺失，暂不估算"
+    pct = (num / 100.0) if (den > 0 and not note) else None
+    return {"pct": pct, "coverage": den, "n_used": n_used,
+            "n_total": len(stocks), "asof": asof, "note": note}

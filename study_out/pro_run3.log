@@ -1,0 +1,66 @@
+benchmark industry equal-weight buy&hold: CAGR=6.96% DD=-39.35% Calmar=0.18 Sharpe=0.32
+
+== SuperTrend(10,3) ==
+  full  CAGR=  5.31% DD= -26.72% Calmar= 0.20 Sharpe= 0.34 expo= 40.9% n=138 win=  41% hold= 46.7
+  train CAGR=  3.28% DD= -26.72% Calmar= 0.12 Sharpe= 0.17 expo= 40.2% n=109 win=  42% hold= 45.5
+  oos   CAGR= 15.54% DD= -10.47% Calmar= 1.48 Sharpe= 1.16 expo= 43.1% n= 26 win=  46% hold= 52.7
+
+== ADX>20 & +DI>-DI ==
+  full  CAGR=  5.88% DD= -13.46% Calmar= 0.44 Sharpe= 0.39 expo= 28.3% n=267 win=  38% hold= 17.0
+  train CAGR=  2.71% DD= -13.14% Calmar= 0.21 Sharpe= 0.12 expo= 25.3% n=186 win=  35% hold= 17.1
+  oos   CAGR= 21.33% DD= -13.46% Calmar= 1.58 Sharpe= 1.20 expo= 40.1% n= 78 win=  45% hold= 15.9
+
+== ADX>20 & +DI>-DI (no MA200) ==
+  full  CAGR=  5.85% DD= -16.67% Calmar= 0.35 Sharpe= 0.37 expo= 36.4% n=436 win=  36% hold= 13.3
+  train CAGR=  5.11% DD= -16.67% Calmar= 0.31 Sharpe= 0.32 expo= 34.7% n=335 win=  35% hold= 12.9
+  oos   CAGR= 10.41% DD= -13.84% Calmar= 0.75 Sharpe= 0.63 expo= 42.6% n= 98 win=  42% hold= 13.7
+
+== Turtle S1 20/10 ==
+  full  CAGR=  7.36% DD= -18.64% Calmar= 0.39 Sharpe= 0.48 expo= 36.8% n=201 win=  37% hold= 29.0
+  train CAGR=  7.67% DD= -18.64% Calmar= 0.41 Sharpe= 0.51 expo= 36.0% n=152 win=  38% hold= 29.6
+  oos   CAGR=  9.46% DD= -16.97% Calmar= 0.56 Sharpe= 0.58 expo= 39.6% n= 45 win=  33% hold= 26.9
+
+== Turtle S2 55/20 ==
+  full  CAGR=  4.23% DD= -21.20% Calmar= 0.20 Sharpe= 0.24 expo= 32.1% n=114 win=  39% hold= 44.0
+  train CAGR=  3.94% DD= -21.20% Calmar= 0.19 Sharpe= 0.22 expo= 30.7% n= 86 win=  36% hold= 43.2
+  oos   CAGR=  6.69% DD= -15.07% Calmar= 0.44 Sharpe= 0.38 expo= 37.5% n= 24 win=  46% hold= 47.3
+
+== Boll %B<0 + 200SMA ==
+  full  CAGR=  1.54% DD=  -8.18% Calmar= 0.19 Sharpe=-0.04 expo= 11.8% n=139 win=  55% hold= 14.0
+  train CAGR=  1.78% DD=  -5.53% Calmar= 0.32 Sharpe=-0.02 expo=  9.8% n= 93 win=  59% hold= 13.9
+  oos   CAGR=  0.54% DD=  -8.18% Calmar= 0.07 Sharpe=-0.09 expo= 19.6% n= 46 win=  48% hold= 14.0
+
+== RSI(2)<10 + 200SMA ==
+  full  CAGR=  1.91% DD= -10.10% Calmar= 0.19 Sharpe= 0.02 expo= 13.1% n=428 win=  57% hold=  5.1
+  train CAGR=  2.02% DD= -10.10% Calmar= 0.20 Sharpe= 0.03 expo= 10.6% n=281 win=  58% hold=  5.0
+  oos   CAGR=  2.02% DD=  -9.14% Calmar= 0.22 Sharpe= 0.05 expo= 23.1% n=145 win=  56% hold=  5.3
+
+== MA250 regime ==
+  full  CAGR= -0.77% DD= -34.53% Calmar=-0.02 Sharpe=-0.10 expo= 48.4% n=129 win=  21% hold= 48.1
+  train CAGR= -1.01% DD= -34.53% Calmar=-0.03 Sharpe=-0.16 expo= 43.9% n=112 win=  18% hold= 39.0
+  oos   CAGR=  5.09% DD= -24.49% Calmar= 0.21 Sharpe= 0.24 expo= 63.6% n= 16 win=  25% hold= 88.4
+
+== MACD DIF>0 ==
+  full  CAGR=  8.77% DD= -24.36% Calmar= 0.36 Sharpe= 0.53 expo= 45.3% n=285 win=  29% hold= 24.3
+  train CAGR=  6.20% DD= -24.36% Calmar= 0.25 Sharpe= 0.38 expo= 42.2% n=212 win=  29% hold= 24.6
+  oos   CAGR= 20.76% DD= -17.04% Calmar= 1.22 Sharpe= 1.03 expo= 57.7% n= 71 win=  28% hold= 22.5
+
+== Self RSI<30 / pos20 ==
+  full  CAGR= 10.34% DD= -12.52% Calmar= 0.83 Sharpe= 0.73 expo= 30.0% n=127 win=  77% hold= 29.4
+  train CAGR=  9.92% DD= -12.52% Calmar= 0.79 Sharpe= 0.68 expo= 30.6% n= 97 win=  75% hold= 31.1
+  oos   CAGR= 12.09% DD=  -6.69% Calmar= 1.81 Sharpe= 1.01 expo= 27.2% n= 30 win=  83% hold= 24.1
+
+== Hybrid RSI<30 & ADX>20 ==
+  full  CAGR= 10.74% DD= -12.53% Calmar= 0.86 Sharpe= 0.78 expo= 27.9% n=120 win=  78% hold= 29.1
+  train CAGR= 10.06% DD= -12.53% Calmar= 0.80 Sharpe= 0.71 expo= 28.6% n= 92 win=  75% hold= 30.9
+  oos   CAGR= 13.54% DD=  -6.69% Calmar= 2.02 Sharpe= 1.16 expo= 24.9% n= 28 win=  86% hold= 23.1
+
+== ADX threshold sensitivity ==
+  ADX>15: FULL  4.93%/ -16.6% Calmar=0.30 | OOS 19.22%/ -15.5%
+  ADX>18: FULL  6.34%/ -13.7% Calmar=0.46 | OOS 23.36%/ -13.5%
+  ADX>20: FULL  5.88%/ -13.5% Calmar=0.44 | OOS 21.33%/ -13.5%
+  ADX>22: FULL  5.51%/ -13.3% Calmar=0.42 | OOS 19.01%/ -13.3%
+  ADX>25: FULL  4.57%/ -14.5% Calmar=0.32 | OOS 17.00%/ -13.8%
+  ADX>30: FULL  4.67%/ -15.2% Calmar=0.31 | OOS 17.27%/ -13.6%
+
+saved pro_results.json

@@ -1,0 +1,194 @@
+{
+ "rsi<30": {
+  "full": {
+   "cagr": 0.1034,
+   "max_dd": -0.1252,
+   "calmar": 0.8259,
+   "sharpe": 0.7308,
+   "exposure": 0.2996,
+   "trades": 127,
+   "win_rate": 0.7717,
+   "avg_hold": 29.4094
+  },
+  "train": {
+   "cagr": 0.0992,
+   "max_dd": -0.1252,
+   "calmar": 0.792,
+   "sharpe": 0.6773,
+   "exposure": 0.3064,
+   "trades": 97,
+   "win_rate": 0.7526,
+   "avg_hold": 31.0515
+  },
+  "oos": {
+   "cagr": 0.1209,
+   "max_dd": -0.0669,
+   "calmar": 1.8067,
+   "sharpe": 1.0115,
+   "exposure": 0.2723,
+   "trades": 30,
+   "win_rate": 0.8333,
+   "avg_hold": 24.1
+  }
+ },
+ "rsi30_ma200": {
+  "full": {
+   "cagr": 0.0497,
+   "max_dd": -0.0319,
+   "calmar": 1.5561,
+   "sharpe": 1.0534,
+   "exposure": 0.0328,
+   "trades": 25,
+   "win_rate": 0.92,
+   "avg_hold": 22.16
+  },
+  "train": {
+   "cagr": 0.031,
+   "max_dd": -0.0319,
+   "calmar": 0.9705,
+   "sharpe": 0.4989,
+   "exposure": 0.0233,
+   "trades": 12,
+   "win_rate": 0.8333,
+   "avg_hold": 26.6667
+  },
+  "oos": {
+   "cagr": 0.1284,
+   "max_dd": -0.0106,
+   "calmar": 12.082,
+   "sharpe": 2.3627,
+   "exposure": 0.0709,
+   "trades": 13,
+   "win_rate": 1.0,
+   "avg_hold": 18.0
+  }
+ },
+ "rsi30_adxlow": {
+  "full": {
+   "cagr": 0.0248,
+   "max_dd": -0.0685,
+   "calmar": 0.3617,
+   "sharpe": 0.1415,
+   "exposure": 0.0956,
+   "trades": 50,
+   "win_rate": 0.6,
+   "avg_hold": 30.98
+  },
+  "train": {
+   "cagr": 0.0199,
+   "max_dd": -0.0685,
+   "calmar": 0.2906,
+   "sharpe": 0.0147,
+   "exposure": 0.0826,
+   "trades": 33,
+   "win_rate": 0.5152,
+   "avg_hold": 32.3939
+  },
+  "oos": {
+   "cagr": 0.0446,
+   "max_dd": -0.0516,
+   "calmar": 0.8645,
+   "sharpe": 0.5359,
+   "exposure": 0.1474,
+   "trades": 17,
+   "win_rate": 0.7647,
+   "avg_hold": 28.2353
+  }
+ },
+ "rsi30_adxhigh": {
+  "full": {
+   "cagr": 0.1074,
+   "max_dd": -0.1253,
+   "calmar": 0.8576,
+   "sharpe": 0.7849,
+   "exposure": 0.2788,
+   "trades": 120,
+   "win_rate": 0.775,
+   "avg_hold": 29.125
+  },
+  "train": {
+   "cagr": 0.1006,
+   "max_dd": -0.1253,
+   "calmar": 0.8033,
+   "sharpe": 0.7105,
+   "exposure": 0.2862,
+   "trades": 92,
+   "win_rate": 0.75,
+   "avg_hold": 30.9457
+  },
+  "oos": {
+   "cagr": 0.1354,
+   "max_dd": -0.0669,
+   "calmar": 2.023,
+   "sharpe": 1.1581,
+   "exposure": 0.249,
+   "trades": 28,
+   "win_rate": 0.8571,
+   "avg_hold": 23.1429
+  }
+ },
+ "rsi30_pe50": {
+  "full": {
+   "cagr": 0.0839,
+   "max_dd": -0.1252,
+   "calmar": 0.67,
+   "sharpe": 0.6662,
+   "exposure": 0.223,
+   "trades": 96,
+   "win_rate": 0.7708,
+   "avg_hold": 28.625
+  },
+  "train": {
+   "cagr": 0.0756,
+   "max_dd": -0.1252,
+   "calmar": 0.6035,
+   "sharpe": 0.5784,
+   "exposure": 0.2244,
+   "trades": 72,
+   "win_rate": 0.75,
+   "avg_hold": 30.375
+  },
+  "oos": {
+   "cagr": 0.1182,
+   "max_dd": -0.0669,
+   "calmar": 1.766,
+   "sharpe": 1.0617,
+   "exposure": 0.2175,
+   "trades": 24,
+   "win_rate": 0.8333,
+   "avg_hold": 23.375
+  }
+ },
+ "rsi30_peg1": {
+  "full": {
+   "cagr": 0.0672,
+   "max_dd": -0.1412,
+   "calmar": 0.4761,
+   "sharpe": 0.5149,
+   "exposure": 0.2188,
+   "trades": 89,
+   "win_rate": 0.7191,
+   "avg_hold": 29.6517
+  },
+  "train": {
+   "cagr": 0.0537,
+   "max_dd": -0.1412,
+   "calmar": 0.3806,
+   "sharpe": 0.3863,
+   "exposure": 0.2246,
+   "trades": 67,
+   "win_rate": 0.6866,
+   "avg_hold": 31.3731
+  },
+  "oos": {
+   "cagr": 0.1233,
+   "max_dd": -0.0702,
+   "calmar": 1.7553,
+   "sharpe": 1.0099,
+   "exposure": 0.1957,
+   "trades": 22,
+   "win_rate": 0.8182,
+   "avg_hold": 24.4091
+  }
+ }
+}

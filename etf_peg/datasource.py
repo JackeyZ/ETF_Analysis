@@ -12,6 +12,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -56,8 +57,22 @@ _PUSH_HOSTS = ["https://push2.eastmoney.com",
                "https://82.push2.eastmoney.com",
                "https://48.push2.eastmoney.com",
                "https://push2delay.eastmoney.com"]
+# 历史 K 线是另一套集群：主域名 https 经常被掐连接、http 回 502，
+# 但同一路径在数字镜像上可用。纳入同一套轮换，否则 K 线只有单节点可试，
+# 一旦主站被限流，整个走势图就永久停在最后一次成功的日期。
+_HIS_HOSTS = ["https://push2his.eastmoney.com",
+              "https://82.push2his.eastmoney.com",
+              "https://48.push2his.eastmoney.com",
+              "http://push2his.eastmoney.com"]
+
+# 域名族（去掉数字前缀的主域名）→ 镜像节点
+_MIRRORS = {
+    "push2.eastmoney.com": _PUSH_HOSTS,
+    "push2his.eastmoney.com": _HIS_HOSTS,
+}
 _HOST_LOCK = threading.Lock()
-_HOST_ORDER = list(_PUSH_HOSTS)      # 动态优先级：最近成功的排前面
+# 动态优先级：最近成功的排前面
+_HOST_ORDER = {name: list(hosts) for name, hosts in _MIRRORS.items()}
 
 # 全局限流：不限频会被东财掐连接，表现为请求长时间挂起，
 # 叠加重试后单次扫描可拖到数小时。这里统一限速 ~9 req/s。
@@ -76,24 +91,45 @@ def _throttle() -> None:
         time.sleep(wait)
 
 
+def _origin(url: str) -> str:
+    """url → scheme://host[:port]"""
+    parts = urllib.parse.urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc}"
+
+
 def _promote_host(url: str) -> None:
-    """把本次成功的节点提到队首，下次优先使用（节点可用性会随时间变化）。"""
-    host = url.split("/api/", 1)[0]
+    """把本次成功的节点提到所属族的队首，下次优先使用（可用性会随时间变化）。"""
+    origin = _origin(url)
     with _HOST_LOCK:
-        if host in _HOST_ORDER:
-            _HOST_ORDER.remove(host)
-            _HOST_ORDER.insert(0, host)
+        for order in _HOST_ORDER.values():
+            if origin in order:
+                order.remove(origin)
+                order.insert(0, origin)
+                return
+
+
+def _mirror_urls(url: str) -> List[str]:
+    """
+    命中已知域名族时返回该族全部镜像，否则原样返回。
+
+    按 host 解析后精确匹配族名（去掉 82. / 48. 之类数字前缀），不再用
+    「字符串包含」判断——旧写法只认 push2.eastmoney.com，形如
+    push2his.eastmoney.com 的 K 线请求永远只有单节点，主站一挂就整块停更。
+    """
+    parts = urllib.parse.urlsplit(url)
+    family = re.sub(r"^\d+\.", "", parts.netloc.lower())
+    mirrors = _MIRRORS.get(family)
+    if not mirrors:
+        return [url]
+    tail = parts.path + ("?" + parts.query if parts.query else "")
+    with _HOST_LOCK:
+        order = list(_HOST_ORDER[family])
+    return [host + tail for host in order]
 
 
 def http_get(url: str, headers: Optional[dict] = None, timeout: int = 20,
              retries: int = 3, decode: str = "utf-8") -> str:
-    if "push2.eastmoney.com" in url:
-        tail = url.split("push2.eastmoney.com", 1)[1]
-        with _HOST_LOCK:
-            order = list(_HOST_ORDER)
-        urls = [h + tail for h in order]
-    else:
-        urls = [url]
+    urls = _mirror_urls(url)
 
     # 关键：尝试次数不能小于节点数。
     # 曾经 retries=3 配 4 个节点，导致队尾的 push2delay 永远轮不到，
@@ -133,17 +169,25 @@ def _cache_path(key: str) -> str:
     return os.path.join(CACHE_DIR, safe + ".json")
 
 
-def cache_get(key: str, ttl: int, allow_stale: bool = False) -> Optional[object]:
+def cache_get(key: str, ttl: int, allow_stale: bool = False,
+              max_stale: Optional[int] = None) -> Optional[object]:
     """
     ttl 内直接命中；超过 ttl 时，若 allow_stale=True 且接口不可用，
     仍返回旧数据（stale-while-error），避免上游抖动导致整个工具不可用。
+
+    max_stale 再给「陈旧多久之后必须作废」兜一道：没有它时 allow_stale
+    等价于永不过期，上游长期不可用就会让界面停在某个日期上再也不动
+    （159995 的历史股价曾因此卡在 11-20）。
     """
     path = _cache_path(key)
     if not os.path.exists(path):
         return None
-    stale = time.time() - os.path.getmtime(path) > ttl
-    if stale and not allow_stale:
-        return None
+    age = time.time() - os.path.getmtime(path)
+    if age > ttl:
+        if not allow_stale:
+            return None
+        if max_stale is not None and age > max_stale:
+            return None
     try:
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
@@ -1063,6 +1107,23 @@ def _num(v):
         return None
 
 
+_QUOTES_ASOF_KEY = "quotes_asof"
+
+
+def quotes_asof() -> Optional[str]:
+    """最近一次成功拉取全市场行情的时间（YYYY-MM-DD HH:MM:SS）；从未成功返回 None。"""
+    v = cache_get(_QUOTES_ASOF_KEY, 3650 * 86400)
+    return v if isinstance(v, str) else None
+
+
+def cache_age(key: str) -> Optional[float]:
+    """缓存文件的年龄（秒）；文件不存在返回 None。供「数据是否当天」类判断使用。"""
+    path = _cache_path(key)
+    if not os.path.exists(path):
+        return None
+    return time.time() - os.path.getmtime(path)
+
+
 def fetch_realtime_quotes(force: bool = False) -> Dict[str, dict]:
     """
     返回 {代码: {name, price, pct, pe_ttm, mktcap, float_mktcap}}
@@ -1078,13 +1139,109 @@ def fetch_realtime_quotes(force: bool = False) -> Dict[str, dict]:
     try:
         quotes = _fetch_quotes()
     except Exception:                                   # noqa: BLE001
-        stale = cache_get(key, 0, allow_stale=True)
+        # 上游偶发掐连接时退回旧快照（估值计算可容忍分钟级延迟），
+        # 但超过 2 天的快照不能当"当前行情"用——它会被写进当天的估值快照。
+        stale = cache_get(key, 0, allow_stale=True, max_stale=2 * 86400)
         if stale:
             return stale
         raise
 
     cache_put(key, quotes)
+    cache_put(_QUOTES_ASOF_KEY, _now())
     return quotes
+
+
+def _stock_secid(code: str) -> str:
+    """A 股代码 → 东财 secid（沪 1. / 深、北 0.）"""
+    return ("1." if code.startswith(("6", "9")) else "0.") + code
+
+
+def _fetch_quotes_em(codes: List[str]) -> Dict[str, dict]:
+    """东财 ulist 批量行情（每批 100 只），返回 {code: {name, price, pct}}。"""
+    out: Dict[str, dict] = {}
+    for i in range(0, len(codes), 100):
+        batch = codes[i:i + 100]
+        url = ("https://push2.eastmoney.com/api/qt/ulist.np/get?"
+               + urllib.parse.urlencode({
+                   "fltt": "2",
+                   "secids": ",".join(_stock_secid(c) for c in batch),
+                   "fields": "f12,f14,f2,f3"}))
+        data = _jsonp_or_json(http_get(url, timeout=20)).get("data") or {}
+        for it in data.get("diff") or []:
+            c = it.get("f12")
+            if c:
+                out[c] = {"name": it.get("f14"),
+                          "price": _num(it.get("f2")),
+                          "pct": _num(it.get("f3"))}
+    if not out:
+        raise RuntimeError("东财批量行情无返回")
+    return out
+
+
+def _tx_symbol(code: str) -> str:
+    """A 股代码 → 腾讯行情符号（沪 sh / 深 sz / 北 bj）"""
+    if code.startswith(("6", "9")):
+        return "sh" + code
+    if code.startswith(("8", "4")):
+        return "bj" + code
+    return "sz" + code
+
+
+def _fetch_quotes_tx(codes: List[str]) -> Dict[str, dict]:
+    """
+    腾讯行情（qt.gtimg.cn）批量报价，作为东财 push2 的备用源。
+
+    东财按 IP 限流时几个镜像会一起掐连接（RemoteDisconnected），换一家源才
+    拿得到「今天」的涨跌。返回体是 GBK，形如
+    v_sz002821="51~凯莱英~002821~142.38~...~-7.50~..."，
+    第 4 列现价、第 33 列涨跌幅。
+    """
+    out: Dict[str, dict] = {}
+    for i in range(0, len(codes), 100):
+        batch = codes[i:i + 100]
+        text = http_get("https://qt.gtimg.cn/q="
+                        + ",".join(_tx_symbol(c) for c in batch),
+                        timeout=15, retries=2, decode="gbk")
+        for line in text.split(";"):
+            parts = line.strip().partition("=")[2].strip().strip('"').split("~")
+            if len(parts) < 33 or not parts[2]:
+                continue
+            out[parts[2]] = {"name": parts[1],
+                             "price": _num(parts[3]),
+                             "pct": _num(parts[32])}
+    if not out:
+        raise RuntimeError("腾讯行情无返回")
+    return out
+
+
+def fetch_quotes_by_codes(codes: List[str]) -> Dict[str, dict]:
+    """
+    指定代码的实时行情（每批 100 只），返回 {code: {name, price, pct}}。
+
+    为什么不复用全市场 clist：那要翻 60 页，被限流时整批失败，调用方只能退回
+    旧快照，于是「当天预测」拿到的其实是昨天的涨跌——003096 在 12-01 因此显示
+    +1.67%，而当日前三大权重实际跌 4%~6%。只算组合涨跌时，几十只一次就回来了。
+
+    东财 ulist 被限流时自动切腾讯：两家不同源，不会被同一波封禁一起带走
+    （12-01 实测东财 4 个镜像全部 RemoteDisconnected，腾讯仍正常返回）。
+    """
+    codes = list(dict.fromkeys(
+        c for c in (str(x) for x in codes if x)
+        if len(c) == 6 and c.isdigit()))
+    if not codes:
+        return {}
+    key = "quotes_sel_" + hashlib.md5(
+        ",".join(sorted(codes)).encode()).hexdigest()[:12]
+    hit = cache_get(key, 60)
+    if hit is not None:
+        return hit
+
+    try:
+        out = _fetch_quotes_em(codes)
+    except Exception:                                   # noqa: BLE001
+        out = _fetch_quotes_tx(codes)
+    cache_put(key, out)
+    return out
 
 
 def _fetch_quotes() -> Dict[str, dict]:
@@ -1185,6 +1342,7 @@ def disclosure_started(period: str) -> bool:
 
 _ROW_PROBE_TTL = 300               # 家数探活缓存 5 分钟，连续分析不重复请求
 _DEDUCT_PROBE_TTL = 300            # 披露季里的扣非补拉节奏，同上
+_SETTLED_PROBE_DAYS = 30           # 截止日后这段补披露期里，定稿期也要每日探活
 
 
 def _upstream_has_more(period: str, local_rows: int) -> bool:
@@ -1203,6 +1361,29 @@ def _upstream_has_more(period: str, local_rows: int) -> bool:
             return False                                # 上游不可用：宁可用缓存
         cache_put("rows_" + period, n)
     return n > local_rows
+
+
+def _settled_snapshot_stale(period: str) -> bool:
+    """
+    已过法定截止日的期，本地快照是否还可能缺公司（值得花一次 count 探活）。
+
+    「定稿」只是法定口径，不等于上游不再变：
+      · 抓取时该期还没定稿（fin_period.settled=0）——披露窗口内抓的是半成品，
+        截止日一过就被当成「永不变」永久缓存，迟报公司再也补不进来
+        （688981 中芯国际 2026 三季报 11-12 17:35 才进上游，本地 11-06 的
+        5771 行快照里没有它，159995 因此一直显示中报）；
+      · 当前仍在截止日后的补披露窗口内（_SETTLED_PROBE_DAYS）——权重股迟报、
+        数据补正都集中在这段时间，隔天再探一次，过了窗口就彻底冻结。
+    更早的定稿期直接吃缓存，零网络开销。
+    """
+    meta = store.fin_period_meta(period)
+    if not meta:
+        return False
+    if not meta["settled"]:
+        return True
+    if not meta["fetched_at"]:
+        return True                                     # 缺时间戳：补拉一次升级
+    return date.today() <= period_deadline(period) + timedelta(days=_SETTLED_PROBE_DAYS)
 
 
 def candidate_periods(today: Optional[date] = None,
@@ -1292,9 +1473,10 @@ def fetch_financials(period: str, force: bool = False,
     parent_np 为"归属母公司净利润"（元），np_yoy 为其同比增长率(%)。
     on_progress(done_pages, total_pages) —— 用于让前端持续看到进展。
 
-    持久化策略：已过披露截止日的报告期永远不会再变，写入 SQLite 后不再回源；
-    仍在披露窗口内的最新一期，缓存 6 小时，并在命中缓存时探活一次上游家数——
-    一旦有公司新披露就立刻重拉，不必等满 TTL（披露季盘后整批出报）。
+    持久化策略：已过披露截止日的报告期基本不再回源，只在「补披露窗口」内
+    探活（见 _settled_snapshot_stale）；仍在披露窗口内的最新一期缓存 6 小时，
+    命中缓存时也探活一次上游家数——一旦有公司新披露就立刻重拉，不必等满 TTL
+    （披露季盘后整批出报）。
     """
     settled = is_settled(period)
     if not force:
@@ -1303,21 +1485,27 @@ def fetch_financials(period: str, force: bool = False,
         # 缺真实披露日的老数据需要重拉一次（PIT 对齐依赖该字段）
         if hit and store.fin_has_notice(period):
             if settled:
-                # 扣非来自另一张报表，老库该列为空：单独补一次，不重拉主财报
-                if not store.fin_has_deduct(period):
-                    backfill_deduct(period)
-                return hit
-            # 披露中的期：扣非表比业绩表晚几分钟到（药明康德 10-26 就是先出
-            # 业绩表、利润表随后才进库），按探活节奏补一次，别让这两列长期为空。
-            # 补完立刻重读，否则本次分析用的还是补之前那份快照
-            if _maybe_backfill_deduct(period):
-                hit = store.load_fin(period, None) or hit
-            # 披露中的期还有两件事要卡：缺入库时间戳的老数据重拉一次升级；
-            # 6 小时只是「别太频繁」的下限，不是「不会变」——盘后常有整批公司
-            # 出报（药明康德 10-26 17:15 才入库），等满 TTL 会让当晚的分析仍停
-            # 在上一期。用一次极轻的 count 探活判断上游是否变多。
-            if store.fin_has_notice_ts(period) and not _upstream_has_more(period, len(hit)):
-                return hit
+                # 定稿也可能不完整：披露窗口内抓的快照只是半成品，权重股
+                # 迟报是常态（688981 中芯国际 2026 三季报 11-12 才入库），
+                # 探活到家数变多就整期重拉，重拉后不再重复。
+                if not (_settled_snapshot_stale(period)
+                        and _upstream_has_more(period, len(hit))):
+                    # 扣非来自另一张报表，老库该列为空：单独补一次，不重拉主财报
+                    if not store.fin_has_deduct(period):
+                        backfill_deduct(period)
+                    return hit
+            else:
+                # 披露中的期：扣非表比业绩表晚几分钟到（药明康德 10-26 就是先出
+                # 业绩表、利润表随后才进库），按探活节奏补一次，别让这两列长期为空。
+                # 补完立刻重读，否则本次分析用的还是补之前那份快照
+                if _maybe_backfill_deduct(period):
+                    hit = store.load_fin(period, None) or hit
+                # 披露中的期还有两件事要卡：缺入库时间戳的老数据重拉一次升级；
+                # 6 小时只是「别太频繁」的下限，不是「不会变」——盘后常有整批公司
+                # 出报（药明康德 10-26 17:15 才入库），等满 TTL 会让当晚的分析仍停
+                # 在上一期。用一次极轻的 count 探活判断上游是否变多。
+                if store.fin_has_notice_ts(period) and not _upstream_has_more(period, len(hit)):
+                    return hit
 
     result: Dict[str, dict] = {}
     size = 500
@@ -1485,14 +1673,10 @@ def _secid(code: str) -> str:
     return ("1." if code.startswith(("51", "56", "58")) else "0.") + code
 
 
-# push2his 的 https 在部分网络 / 安全软件下会被重置连接（RemoteDisconnected），
-# 而同一路径的 http 正常。两种协议都试一遍，否则整块 K 线直接消失。
-_KLINE_HOSTS = ("https://push2his.eastmoney.com",
-                "http://push2his.eastmoney.com")
-
-
+# 协议与镜像的轮换统一由 http_get / _HIS_HOSTS 处理：
+# https 被安全软件重置时会自动尝试 http 与 82./48. 数字镜像。
 def _kline_json(secid: str) -> dict:
-    """取日 K 原始 data；https 不通时退回 http。"""
+    """取日 K 原始 data；节点由 http_get 的 push2his 镜像族轮换。"""
     params = {
         "secid": secid,
         "klt": "101", "fqt": "1",
@@ -1501,16 +1685,14 @@ def _kline_json(secid: str) -> dict:
         "fields2": "f51,f52,f53,f54,f55,f56,f57",
     }
     qs = urllib.parse.urlencode(params)
-    last: Optional[Exception] = None
-    for host in _KLINE_HOSTS:
-        try:
-            data = _jsonp_or_json(http_get(host + "/api/qt/stock/kline/get?" + qs))["data"]
-            if data and data.get("klines"):
-                return data
-            last = RuntimeError("接口未返回 K 线")
-        except Exception as exc:                        # noqa: BLE001
-            last = exc
-    raise RuntimeError(f"K 线接口不可用：{type(last).__name__}: {last}")
+    try:
+        data = _jsonp_or_json(
+            http_get(_HIS_HOSTS[0] + "/api/qt/stock/kline/get?" + qs))["data"]
+    except Exception as exc:                            # noqa: BLE001
+        raise RuntimeError(f"K 线接口不可用：{type(exc).__name__}: {exc}") from exc
+    if not data or not data.get("klines"):
+        raise RuntimeError("K 线接口未返回数据")
+    return data
 
 
 def fetch_etf_kline(code: str) -> dict:
@@ -1539,8 +1721,10 @@ def fetch_etf_kline(code: str) -> dict:
         cache_put(key, out)
         return out
     except Exception:
-        # push2his 单节点、易被限流：失败时用旧缓存兜底（历史 K 线是既成事实）
-        stale = cache_get(key, 7 * 86400, allow_stale=True)
+        # push2his 易被限流：失败时用旧缓存兜底（历史 K 线是既成事实），
+        # 但最多容忍 3 个自然日——再旧就必须下沉到净值兜底，
+        # 否则接口长期不通时走势图会永远停在最后一次成功的日期。
+        stale = cache_get(key, 0, allow_stale=True, max_stale=3 * 86400)
         if stale:
             return stale
         # 行情接口彻底不通时，退到官方历史净值（天天基金 pingzhongdata，走的是
@@ -1588,7 +1772,7 @@ def _fund_nav_series(code: str) -> dict:
         cache_put(key, out)
         return out
     except Exception:
-        stale = cache_get(key, 7 * 86400, allow_stale=True)
+        stale = cache_get(key, 0, allow_stale=True, max_stale=7 * 86400)
         if stale is not None:
             return stale
         raise

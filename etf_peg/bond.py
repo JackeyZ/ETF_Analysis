@@ -3,8 +3,8 @@
 无风险利率（中国 10 年期国债收益率）与股债性价比（ERP）。
 
 数据：东财行情 secid=171.CN10Y（中国10年期国债）。
-历史序列走 push2his 日 K——该域名 HTTPS 会被上游掐连接，须退回 HTTP
-（与 hk.py 的 _kline_request 同一套路，直接复用其实现）。
+历史序列走 push2his 日 K——协议 / 数字镜像的轮换由 ds.http_get 统一处理
+（与 hk.py 的 _kline_request 共用同一入口）。
 
 ERP（股权风险溢价）= 盈利收益率 1/PE − 10Y 国债收益率
   · 分子是「持有这只 ETF 每天赚到的盈利回报」

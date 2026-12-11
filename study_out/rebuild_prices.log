@@ -1,0 +1,62 @@
+renamed corrupt cache to prices_hfq.json.bad
+rebuilding 81 codes
+  hfq retry 510210 #1: RemoteDisconnected
+  hfq retry 510210 #2: RemoteDisconnected
+  hfq fallback tencent 510210
+  hfq 510210 3720 2011-03-25..2026-09-30 [tencent hfq]
+  hfq retry 512220 #1: RemoteDisconnected
+  hfq retry 512220 #2: RemoteDisconnected
+  hfq fallback tencent 512220
+  hfq 512220 2868 2014-08-19..2026-09-30 [tencent hfq]
+  hfq retry 159920 #1: RemoteDisconnected
+  hfq retry 159920 #2: RemoteDisconnected
+  hfq fallback tencent 159920
+  hfq 159920 3389 2012-10-22..2026-09-30 [tencent hfq]
+  hfq retry 512890 #1: RemoteDisconnected
+  hfq retry 512890 #2: RemoteDisconnected
+  hfq fallback tencent 512890
+  hfq 512890 1867 2019-01-18..2026-09-30 [tencent hfq]
+  hfq retry 510300 #1: RemoteDisconnected
+  hfq retry 510300 #2: RemoteDisconnected
+  hfq fallback tencent 510300
+  hfq 510300 3488 2012-05-28..2026-09-30 [tencent hfq]
+  hfq retry 512660 #1: RemoteDisconnected
+  hfq retry 512660 #2: RemoteDisconnected
+  hfq fallback tencent 512660
+  hfq 512660 2465 2016-08-08..2026-09-30 [tencent hfq]
+  hfq retry 512000 #1: RemoteDisconnected
+  hfq retry 512000 #2: RemoteDisconnected
+  hfq fallback tencent 512000
+  hfq 512000 2438 2016-09-14..2026-09-30 [tencent hfq]
+  hfq retry 512480 #1: RemoteDisconnected
+  hfq retry 512480 #2: RemoteDisconnected
+  hfq fallback tencent 512480
+  hfq 512480 1774 2019-06-12..2026-09-30 [tencent hfq]
+  hfq retry 513050 #1: RemoteDisconnected
+  hfq retry 513050 #2: RemoteDisconnected
+  hfq fallback tencent 513050
+  hfq 513050 2356 2017-01-18..2026-09-30 [tencent hfq]
+  hfq retry 159869 #1: RemoteDisconnected
+  hfq retry 159869 #2: RemoteDisconnected
+  hfq fallback tencent 159869
+  tencent retry 159869 #1: HTTPError
+  tencent retry 159869 #2: HTTPError
+  tencent retry 159869 #3: HTTPError
+  tencent retry 159869 #1: HTTPError
+  tencent retry 159869 #2: HTTPError
+  tencent retry 159869 #3: HTTPError
+  tencent retry 159869 #1: HTTPError
+  tencent retry 159869 #2: HTTPError
+  tencent retry 159869 #3: HTTPError
+  tencent retry 159869 #1: HTTPError
+  tencent retry 159869 #2: HTTPError
+  tencent retry 159869 #3: HTTPError
+Traceback (most recent call last):
+  File "D:\ETF_Analysis\ETF_Analysis\rebuild_prices.py", line 59, in <module>
+    main()
+    ~~~~^^
+  File "D:\ETF_Analysis\ETF_Analysis\rebuild_prices.py", line 51, in main
+    data = sf.fetch_hfq()
+  File "D:\ETF_Analysis\ETF_Analysis\study_final.py", line 161, in fetch_hfq
+    raise RuntimeError(f"{code}: only {len(rows)} rows")
+RuntimeError: 159869: only 0 rows

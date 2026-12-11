@@ -31,9 +31,9 @@ HK_EARLIEST = "2018-01-02"          # 与 A 股统一截断，避免两边区间
 _FIN_REPORT = "RPT_HKF10_FN_MAININDICATOR"
 _DC = "https://datacenter.eastmoney.com/securities/api/data/v1/get?"
 _CLIST = "https://push2.eastmoney.com/api/qt/clist/get?"
-# push2his 的 HTTPS 会被上游直接掐连接（RemoteDisconnected），换 HTTP 就正常。
-# 两个都试一遍，别让单个协议的问题拖垮整次初始化。
-_KLINE_HOSTS = ("https://push2his.eastmoney.com", "http://push2his.eastmoney.com")
+# push2his 的协议与数字镜像轮换统一在 ds.http_get（_HIS_HOSTS）里做，
+# 这里只写主域名，避免外层再叠一层「协议 × 重试」把请求数乘爆。
+_KLINE_MAIN = "https://push2his.eastmoney.com"
 _FS_HK = "m:128+t:1,m:128+t:2,m:128+t:3,m:128+t:4"
 
 # 只认港币记账：市值按港币算，净利必须同币种，否则 PE 会整体错位
@@ -58,23 +58,22 @@ def _get_json(url: str, timeout: int = 30) -> dict:
 
 def _kline_request(params: dict, timeout: int = 40, retries: int = 2) -> dict:
     """
-    日 K 请求：HTTPS 不通时退回 HTTP，仍不通就退避重试。
+    日 K 请求。协议 / 数字镜像的轮换在 ds.http_get 内完成，这里只做退避重试。
 
     push2his 是这次调研里最容易被限流的域名（比 datacenter 敏感得多），
     硬顶只会让封禁时间更长，所以这里宁可慢一点。
     """
+    url = _KLINE_MAIN + "/api/qt/stock/kline/get?" + urllib.parse.urlencode(params)
     last = None
     for attempt in range(retries + 1):
-        for host in _KLINE_HOSTS:
-            try:
-                return _get_json(host + "/api/qt/stock/kline/get?"
-                                 + urllib.parse.urlencode(params), timeout=timeout)
-            except Exception as exc:                    # noqa: BLE001
-                last = exc
+        try:
+            return _get_json(url, timeout=timeout)
+        except Exception as exc:                        # noqa: BLE001
+            last = exc
         if attempt < retries:
             time.sleep(1.5 * (attempt + 1))
-    raise RuntimeError(f"港股日 K 获取失败（{len(_KLINE_HOSTS)} 个协议 × "
-                       f"{retries + 1} 次）：{type(last).__name__}: {last}")
+    raise RuntimeError(f"港股日 K 获取失败（镜像轮换 × {retries + 1} 次）："
+                       f"{type(last).__name__}: {last}")
 
 
 # --------------------------------------------------------------------------- #
@@ -170,6 +169,7 @@ def hk_fin_periods(depth: int = 8, today: Optional[date] = None,
     """
     today = today or date.today()
     cands: List[str] = []
+    emerging: List[str] = []
     for y in range(today.year, today.year - 12, -1):
         for m, d in ((12, 31), (9, 30), (6, 30), (3, 31)):
             if date(y, m, d) > today:
@@ -177,12 +177,20 @@ def hk_fin_periods(depth: int = 8, today: Optional[date] = None,
             p = f"{y}-{m:02d}-{d:02d}"
             # 候选门槛用「期终 + 3 个月」：覆盖各财年在该期的主要法定披露
             # （如 06-30 期的 12 月年结中报 8 月末、03-31 期的 3 月年结年报
-            # 7 月末）。不能用 hk_is_settled 的保守混财年期限做候选——那会把
-            # 最近两个季度整个排除，损失时效；未定稿的期由 fetch 层的
-            # ACTIVE_FIN_TTL 每 6 小时自动刷新兜底。
+            # 7 月末）。
             if today >= _shift_end(date(y, m, d), 3):
-                if min_deadline is None or hk_period_deadline(p) >= min_deadline:
-                    cands.append(p)
+                ok = True
+            else:
+                # 披露窗口内的期（任何时刻至多一个：各季度末 +3 个月恰好
+                # 衔接到下一季度末）：上游已开闸就纳入，否则重仓股出了
+                # 三季报、分析还停在中报（华虹宏力 01347 实测）。只探活
+                # 最近这一个未满期，更早的不存在（早已 mature）。
+                if len(emerging) >= 1:
+                    continue
+                emerging.append(p)
+                ok = hk_disclosure_started(p)
+            if ok and (min_deadline is None or hk_period_deadline(p) >= min_deadline):
+                cands.append(p)
     cands = cands[:depth]
 
     need: set = set()
@@ -219,6 +227,81 @@ def hk_is_settled(period: str, grace_days: int = 7) -> bool:
 
 
 # --------------------------------------------------------------------------- #
+#  2b. 披露窗口探活（与 A 股 disclosure_started 同思路）
+# --------------------------------------------------------------------------- #
+# 原先港股候选期死等「期终 + 3 个月」，披露窗口内的期（如 10 月的三季报）
+# 整个被排除：华虹宏力 2026-11-05 盘后就出了三季报，系统 12-31 前都不会去拉
+# 这一期，分析一直停在中报。这里对「已结束、未满 3 个月」的季度末探活：
+# 上游已有实质披露（count ≥ 阈值）即开闸纳入。港股季报是自愿披露、基数
+# 远小于 A 股，阈值取 50（实测 2026 三季报开闸时约 242 家）。
+HK_EMERGING_MIN_ROWS = 50
+_HK_DISCLOSURE_TTL = 6 * 3600         # 探活结果缓存 6 小时（期间陆续有公司披露）
+_HK_DISCLOSURE_FAIL_TTL = 3600        # 探活失败后的冷却，避免上游抖动时反复重试
+_hk_disclosure_fail: Dict[str, float] = {}
+_HK_ROW_PROBE_TTL = 300               # 家数探活缓存 5 分钟，连续分析不重复请求
+
+
+def _upstream_hk_rows(period: str) -> int:
+    """上游某港股报告期已披露的公司家数（只取第 1 页 count，开销极小）"""
+    params = {
+        "reportName": _FIN_REPORT, "columns": "SECURITY_CODE",
+        "pageNumber": "1", "pageSize": "1",
+        "filter": f"(REPORT_DATE='{period}')",
+        "sortColumns": "SECURITY_CODE", "sortTypes": "1",
+        "source": "WEB", "client": "PC",
+    }
+    res = _get_json(_DC + urllib.parse.urlencode(params),
+                    timeout=30).get("result") or {}
+    return int(res.get("count") or 0)
+
+
+def hk_disclosure_started(period: str) -> bool:
+    """
+    该港股报告期是否已「开闸」——上游已有实质披露，可以纳入候选期。
+
+    已有本地数据的直接 True（不打网络）；探活结果缓存 6 小时，
+    失败冷却 1 小时。与 A 股 disclosure_started 的区别只在于阈值。
+    """
+    if store.HK.has_fin(period):
+        return True
+    hit = ds.cache_get("hk_disclosure_" + period, _HK_DISCLOSURE_TTL)
+    if isinstance(hit, bool):
+        return hit
+    if time.time() - _hk_disclosure_fail.get(period, 0.0) < _HK_DISCLOSURE_FAIL_TTL:
+        return False
+    try:
+        ok = _upstream_hk_rows(period) >= HK_EMERGING_MIN_ROWS
+    except Exception:                                   # noqa: BLE001
+        _hk_disclosure_fail[period] = time.time()
+        return False
+    ds.cache_put("hk_disclosure_" + period, ok)
+    return ok
+
+
+def _hk_upstream_has_more(period: str) -> bool:
+    """
+    上游该期已披露家数是否多于上次整期拉取时（只取 count，1 个轻量请求）。
+
+    与 A 股 _upstream_has_more 的关键差别：港股本地行数恒小于上游 count
+    （非港币记账的公司被跳过，实测 2026-06-30 期 2200 vs 2224），所以比对
+    基准必须用「上次拉取时的上游 count」（fin_period.up_rows），不能拿本地
+    行数比——否则固定差值会导致每 5 分钟整期重拉。老数据没有 up_rows 时
+    退化为只信 6 小时 TTL，不做比对。
+    """
+    last = store.HK.fin_up_rows(period)
+    if last is None:
+        return False
+    n = ds.cache_get("hk_rows_" + period, _HK_ROW_PROBE_TTL)
+    if not isinstance(n, int):
+        try:
+            n = _upstream_hk_rows(period)
+        except Exception:                               # noqa: BLE001
+            return False                                # 上游不可用：宁可用缓存
+        ds.cache_put("hk_rows_" + period, n)
+    return n > last
+
+
+# --------------------------------------------------------------------------- #
 #  3. 财报
 # --------------------------------------------------------------------------- #
 def fetch_hk_financials(period: str, force: bool = False,
@@ -235,11 +318,16 @@ def fetch_hk_financials(period: str, force: bool = False,
     的报告，靠这两个字段甄别。
     """
     if not force:
-        hit = store.HK.load_fin(period, None if hk_is_settled(period) else ds.ACTIVE_FIN_TTL)
+        settled = hk_is_settled(period)
+        hit = store.HK.load_fin(period, None if settled else ds.ACTIVE_FIN_TTL)
         # 旧数据没有扩展列（v2=0）或没有财报类型/财年（v3 前的老数据），
         # 需要重拉一次升级；重拉成功后不再重复
         if hit and store.HK.fin_v2(period) and store.HK.fin_has_report_type(period):
-            return hit
+            # 未定稿的期：披露季里上游每天都在长，6 小时只是「别太频繁」
+            # 的下限。命中缓存时补一次家数比对，变多立刻重拉（与 A 股
+            # _upstream_has_more 同思路），别让当晚出报的公司等到下一轮 TTL
+            if settled or not _hk_upstream_has_more(period):
+                return hit
 
     result: Dict[str, dict] = {}
     skipped_currency = 0
@@ -304,7 +392,8 @@ def fetch_hk_financials(period: str, force: bool = False,
         collect(one(p))
 
     if result:
-        store.HK.save_fin(period, result, hk_is_settled(period))
+        store.HK.save_fin(period, result, hk_is_settled(period),
+                          up_rows=int(first.get("count") or 0) or None)
     if skipped_currency:
         print(f"  [港股] {period} 跳过 {skipped_currency} 只非港币记账的公司")
     return result
@@ -339,6 +428,38 @@ def _span_of(report_type: Optional[str]) -> Optional[int]:
         if report_type.endswith(suffix):
             return span
     return None
+
+
+def fy_label(period: str, report_type: Optional[str],
+             fiscal_year: Optional[str]) -> str:
+    """
+    港股期次名按「财年结束年」重算，如 3 月年结公司的 2026-06-30 → 「2027年一季报」。
+
+    东财的 REPORT_TYPE 是入库那一刻的字符串，会随上游口径变化（实测 2026-11
+    起 3 月年结公司整体后移一年）；而港股财报一旦过了法定披露期限即**定稿**、
+    永不回源，标签就永远停在旧口径上，界面会出现「2026-06-30 却写 2026 年
+    一季报」这种自相矛盾的显示。这里用财年截止日（fiscal_year）与报告期重新
+    推导年份，与上游现行口径一致，也便于跨公司横向比较：
+
+        fiscal_year = 3-31，报告期 2026-06-30（> 3-31）→ 财年 2027 → 2027年一季报
+        fiscal_year = 3-31，报告期 2026-03-31（= 3-31）→ 财年 2026 → 2026年年报
+        fiscal_year = 12-31，报告期 2026-06-30（< 12-31）→ 财年 2026 → 2026年中报
+
+    无法识别财报类型 / 财年时原样返回上游字符串。
+    """
+    span = _span_of(report_type)
+    if span is None or not report_type:
+        return report_type or period
+    try:
+        e = date(*map(int, period.split("-")))
+        fm, fd = (int(x) for x in (fiscal_year or "12-31").split("-"))
+    except ValueError:
+        return report_type
+    end_y = e.year if (e.month, e.day) <= (fm, fd) else e.year + 1
+    for suffix, _span in _SPAN_OF_TYPE:            # 保留上游原后缀（如「中期报告」）
+        if report_type.endswith(suffix):
+            return f"{end_y}年{suffix}"
+    return report_type
 
 
 def _month_end(y: int, m: int) -> date:
@@ -380,6 +501,23 @@ def _ttm_at(reports_by_date: Dict[str, dict], e: date, span: int,
     if a is None or b is None:
         return None
     return cur + a - b
+
+
+def _eff_date(e: date, span: int, row: dict) -> str:
+    """
+    该港股报告的 PIT 生效日：法定披露期限与首次入库日里**较早**的那个。
+
+    港股源接口没有披露日，法定期限（年报 +4 月、中报 +3 月、季报 +2 月）
+    只是保守上界；而该行能被拉到就说明上游已公开——首次入库时间必然
+    不早于真实披露（上游入库晚于公告），两者取早：
+      · 拉到当天就生效（as-known 口径，满足「财报出来立马用上」）；
+      · 不会早于真实公开时间（无前视偏差）；
+      · 也不会晚于法定期限（first_seen 拖后时由规则时间兜底）。
+    老数据 / A 股行没有 first_seen 时，退化为纯法定期限（原行为不变）。
+    """
+    eff = _shift_end(e, _DISCLOSE_MONTHS[span]).isoformat()
+    seen = (row.get("first_seen") or "")[:10]
+    return min(eff, seen) if seen else eff
 
 
 def detect_kline_gaps(codes: List[str], start: str, end: str,
@@ -424,8 +562,9 @@ def build_hk_ttm_timelines(hk_codes: List[str]) -> Dict[str, List[tuple]]:
     无需任何改动。港股没有「扣非」概念（非经常性损益不单独披露），
     末两位固定为 None。
 
-    生效日 = 报告期终 + 法定披露期限（年报 +4 个月、中报 +3 个月、
-    季报 +2 个月，保守口径）。营收 / 营业利润的 TTM 用同一组报告、同一
+    生效日 = 法定披露期限与首次入库日里较早者（年报 +4 个月、中报 +3 个月、
+    季报 +2 个月，见 _eff_date）：拉到当天即生效，但不早于真实公开时间。
+    营收 / 营业利润的 TTM 用同一组报告、同一
     公式构造，保证 PE/PS/EV·EBIT 同源同基准。依赖不足的报告跳过
     （单只失败不影响其他）。
     """
@@ -454,9 +593,35 @@ def build_hk_ttm_timelines(hk_codes: List[str]) -> Dict[str, List[tuple]]:
             g = (ttm - ttm_prev) / abs(ttm_prev) * 100.0 if ttm_prev else None
             rev_ttm = _ttm_at(by_date, e, span, "revenue")
             op_ttm = _ttm_at(by_date, e, span, "op_profit")
-            eff = _shift_end(e, _DISCLOSE_MONTHS[span])            # 法定披露日
-            tl.append((eff.isoformat(), ttm, ttm_prev, g,
+            tl.append((_eff_date(e, span, r), ttm, ttm_prev, g,
                        r["period"], rev_ttm, op_ttm, None, None))
+        if tl:
+            tl.sort(key=lambda x: x[0])
+            out[code] = tl
+    return out
+
+
+def build_hk_static_timelines(hk_codes: List[str]) -> Dict[str, List[tuple]]:
+    """
+    为每只港股构建「年报股东应占溢利」时间线，供静态 PE（LYR）使用。
+
+    返回 {code: [(生效日, 年报归母净利), …]}（按生效日升序）。
+    静态 PE = 当日市值 ÷ 最近一个已披露**财年**的年度净利，与 TTM 口径并列。
+    A 股的静态 PE 直接用东财 PE_LAR（该字段与「市值 ÷ 上年年报净利」实测一致），
+    港股库的 pe_lar 恒为 NULL，只能自己按年报构造。
+    生效日与 TTM 时间线同口径：min(期终 + 4 个月, 首次入库日)，见 _eff_date。
+    """
+    out: Dict[str, List[tuple]] = {}
+    if not hk_codes:
+        return out
+    for code, rows in store.HK.load_fin_rows(hk_codes).items():
+        tl: List[tuple] = []
+        for r in rows:
+            # 只要年报：中报/季报的净利是期间数，不是「一个完整财年」的口径
+            if _span_of(r.get("report_type")) != 12 or r.get("parent_np") is None:
+                continue
+            e = date(*map(int, r["period"].split("-")))
+            tl.append((_eff_date(e, 12, r), r["parent_np"]))
         if tl:
             tl.sort(key=lambda x: x[0])
             out[code] = tl

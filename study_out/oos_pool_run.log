@@ -1,0 +1,116 @@
+fetching hfq for new pool ...
+  hfq retry 159928 #1: RemoteDisconnected
+  hfq retry 159928 #2: RemoteDisconnected
+  hfq fallback tencent 159928
+  hfq 159928 3170 2013-09-16..2026-09-30 [tencent hfq]
+  hfq retry 159938 #1: RemoteDisconnected
+  hfq retry 159938 #2: RemoteDisconnected
+  hfq fallback tencent 159938
+  hfq 159938 2852 2015-01-08..2026-09-30 [tencent hfq]
+  hfq retry 512070 #1: RemoteDisconnected
+  hfq retry 512070 #2: RemoteDisconnected
+  hfq fallback tencent 512070
+  hfq 512070 2967 2014-07-18..2026-09-30 [tencent hfq]
+  hfq retry 512400 #1: RemoteDisconnected
+  hfq retry 512400 #2: RemoteDisconnected
+  hfq fallback tencent 512400
+  hfq 512400 2204 2017-09-01..2026-09-30 [tencent hfq]
+  hfq retry 512880 #1: RemoteDisconnected
+  hfq retry 512880 #2: RemoteDisconnected
+  hfq fallback tencent 512880
+  hfq 512880 2465 2016-08-08..2026-09-30 [tencent hfq]
+  hfq retry 512170 #1: RemoteDisconnected
+  hfq retry 512170 #2: RemoteDisconnected
+  hfq fallback tencent 512170
+  hfq 512170 1771 2019-06-17..2026-09-30 [tencent hfq]
+  hfq retry 512760 #1: RemoteDisconnected
+  hfq retry 512760 #2: RemoteDisconnected
+  hfq fallback tencent 512760
+  hfq 512760 1774 2019-06-12..2026-09-30 [tencent hfq]
+  hfq retry 515050 #1: RemoteDisconnected
+  hfq retry 515050 #2: RemoteDisconnected
+  hfq fallback tencent 515050
+  hfq 515050 1691 2019-10-16..2026-09-30 [tencent hfq]
+  hfq retry 512710 #1: RemoteDisconnected
+  hfq retry 512710 #2: RemoteDisconnected
+  hfq fallback tencent 512710
+  hfq 512710 1721 2019-08-26..2026-09-30 [tencent hfq]
+  hfq retry 159992 #1: RemoteDisconnected
+  hfq retry 159992 #2: RemoteDisconnected
+  hfq fallback tencent 159992
+  hfq 159992 1572 2020-04-10..2026-09-30 [tencent hfq]
+  hfq retry 159801 #1: RemoteDisconnected
+  hfq retry 159801 #2: RemoteDisconnected
+  hfq fallback tencent 159801
+  hfq 159801 1609 2020-02-18..2026-09-30 [tencent hfq]
+  hfq retry 159813 #1: RemoteDisconnected
+  hfq retry 159813 #2: RemoteDisconnected
+  hfq fallback tencent 159813
+  hfq 159813 1544 2020-05-25..2026-09-30 [tencent hfq]
+  hfq retry 159994 #1: RemoteDisconnected
+  hfq retry 159994 #2: RemoteDisconnected
+  hfq fallback tencent 159994
+  hfq 159994 1601 2020-02-28..2026-09-30 [tencent hfq]
+  hfq retry 515980 #1: RemoteDisconnected
+  hfq retry 515980 #2: RemoteDisconnected
+  hfq fallback tencent 515980
+  hfq 515980 1615 2020-02-10..2026-09-30 [tencent hfq]
+  hfq retry 159819 #1: RemoteDisconnected
+  hfq retry 159819 #2: RemoteDisconnected
+  hfq fallback tencent 159819
+  hfq 159819 1459 2020-09-23..2026-09-30 [tencent hfq]
+  hfq retry 515120 #1: RemoteDisconnected
+  hfq retry 515120 #2: RemoteDisconnected
+  hfq fallback tencent 515120
+  hfq 515120 1393 2021-01-04..2026-09-30 [tencent hfq]
+  hfq retry 513060 #1: RemoteDisconnected
+  hfq retry 513060 #2: RemoteDisconnected
+  hfq fallback tencent 513060
+  hfq 513060 1338 2021-03-29..2026-09-30 [tencent hfq]
+  hfq retry 159865 #1: RemoteDisconnected
+  hfq retry 159865 #2: RemoteDisconnected
+  hfq fallback tencent 159865
+  hfq 159865 1353 2021-03-08..2026-09-30 [tencent hfq]
+  hfq retry 159611 #1: RemoteDisconnected
+  hfq retry 159611 #2: RemoteDisconnected
+  hfq fallback tencent 159611
+  hfq 159611 1147 2022-01-07..2026-09-30 [tencent hfq]
+  hfq retry 513330 #1: RemoteDisconnected
+  hfq retry 513330 #2: RemoteDisconnected
+  hfq fallback tencent 513330
+  hfq 513330 1368 2021-02-08..2026-09-30 [tencent hfq]
+new pool coverage:
+  159928 消费ETF汇添富             2013-09-16..2026-09-30 rows=3170
+  159938 医药ETF广发              2015-01-08..2026-09-30 rows=2852
+  512070 证券保险ETF易方达           2014-07-18..2026-09-30 rows=2967
+  512400 有色金属ETF南方            2017-09-01..2026-09-30 rows=2204
+  512880 证券ETF国泰              2016-08-08..2026-09-30 rows=2465
+  512170 医疗ETF华宝              2019-06-17..2026-09-30 rows=1771
+  512760 芯片ETF国泰              2019-06-12..2026-09-30 rows=1774
+  515050 通信ETF华夏              2019-10-16..2026-09-30 rows=1691
+  512710 军工龙头ETF富国            2019-08-26..2026-09-30 rows=1721
+  159992 创新药ETF银华             2020-04-10..2026-09-30 rows=1572
+  159801 芯片ETF广发              2020-02-18..2026-09-30 rows=1609
+  159813 半导体ETF鹏华             2020-05-25..2026-09-30 rows=1544
+  159994 通信ETF银华              2020-02-28..2026-09-30 rows=1601
+  515980 人工智能ETF华富            2020-02-10..2026-09-30 rows=1615
+  159819 人工智能ETF易方达           2020-09-23..2026-09-30 rows=1459
+  515120 创新药ETF广发             2021-01-04..2026-09-30 rows=1393
+  513060 恒生医疗ETF博时            2021-03-29..2026-09-30 rows=1338
+  159865 养殖ETF国泰              2021-03-08..2026-09-30 rows=1353
+  159611 电力ETF广发              2022-01-07..2026-09-30 rows=1147
+  513330 恒生互联网ETF华夏           2021-02-08..2026-09-30 rows=1368
+
+== new pool ==
+  full   {'cagr': 0.1256, 'max_dd': -0.1363, 'calmar': 0.9216, 'sharpe': 0.9964, 'sortino': 1.9657, 'exposure': 0.2579, 'trades': 65, 'win_rate': 0.8154, 'avg_hold': 26.2154, 'final': 1.6663}
+  oos    {'cagr': 0.1096, 'max_dd': -0.0594, 'calmar': 1.8454, 'sharpe': 1.0701, 'sortino': 1.9721, 'exposure': 0.1906, 'trades': 25, 'win_rate': 0.88, 'avg_hold': 21.08, 'final': 1.1976}
+  yearly {'2022': 0.0961, '2023': 0.0975, '2024': 0.1566, '2025': 0.0875, '2026': 0.1012}
+
+== original pool, same window ==
+  full   {'cagr': 0.1452, 'max_dd': -0.1253, 'calmar': 1.1596, 'sharpe': 1.0991, 'sortino': 2.0957, 'exposure': 0.2758, 'trades': 66, 'win_rate': 0.8333, 'avg_hold': 26.6818, 'final': 1.7955}
+  oos    {'cagr': 0.1354, 'max_dd': -0.0669, 'calmar': 2.023, 'sharpe': 1.1581, 'sortino': 2.0749, 'exposure': 0.249, 'trades': 28, 'win_rate': 0.8571, 'avg_hold': 23.1429, 'final': 1.2462}
+  full 2018-2026 {'cagr': 0.1074, 'max_dd': -0.1253, 'calmar': 0.8576, 'sharpe': 0.7849, 'sortino': 1.404, 'exposure': 0.2788, 'trades': 120, 'win_rate': 0.775, 'avg_hold': 29.125, 'final': 2.4287}
+  new_K5 {'cagr': 0.1296, 'max_dd': -0.1271, 'calmar': 1.0197, 'sharpe': 1.0726, 'sortino': 2.1604, 'exposure': 0.2338, 'trades': 76, 'win_rate': 0.8289, 'avg_hold': 25.7632, 'final': 1.6918}
+  new_cash0 {'cagr': 0.1092, 'max_dd': -0.1367, 'calmar': 0.7988, 'sharpe': 0.8552, 'sortino': 1.69, 'exposure': 0.2581, 'trades': 65, 'win_rate': 0.8154, 'avg_hold': 26.2154, 'final': 1.564}
+
+saved oos_pool_results.json

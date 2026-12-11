@@ -1,0 +1,27 @@
+{
+ "window": [
+  "2025-01-03",
+  "2026-09-30"
+ ],
+ "subagent": {
+  "final": 1.123,
+  "cagr": 0.0692,
+  "max_dd": -0.0857,
+  "calmar": 0.807
+ },
+ "true_daily_strategy": {
+  "cagr": 0.1357,
+  "max_dd": -0.0669,
+  "calmar": 2.027
+ },
+ "basket_buyhold": {
+  "cagr": 0.1915,
+  "max_dd": -0.147,
+  "calmar": 1.303
+ },
+ "buy_signal_precision": 1.0,
+ "buy_tp": 12,
+ "buy_fp": 0,
+ "buy_fn": 37,
+ "note": "Precision counts new buys only; misses are mostly already-held names or full slots."
+}

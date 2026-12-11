@@ -34,10 +34,28 @@
 
   .sugg{position:absolute;top:44px;left:0;right:120px;background:var(--panel2);border:1px solid var(--line);
     border-radius:10px;max-height:330px;overflow:auto;z-index:50;display:none;box-shadow:0 12px 32px #0008}
-  .sugg div{padding:9px 13px;cursor:pointer;display:flex;justify-content:space-between;gap:10px}
-  .sugg div:hover,.sugg div.on{background:var(--chip)}
+  .sugg .sh{padding:8px 13px 5px;color:var(--dim);font-size:11.5px;cursor:default;display:block}
+  .sugg div[data-i]{padding:9px 13px;cursor:pointer;display:flex;justify-content:space-between;gap:10px}
+  .sugg div[data-i]:hover,.sugg div[data-i].on{background:var(--chip)}
   .sugg .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .sugg .cd{color:var(--dim);font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+
+  /* 搜索历史 */
+  .hist{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+  .hist .h-k{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:12.5px}
+  .hist .h-k b{color:var(--txt);font-weight:600}
+  .hist .h-ops{display:flex;gap:10px;margin-left:2px}
+  .hist .h-ops a{color:var(--dim);text-decoration:none;font-size:12px}
+  .hist .h-ops a:hover{color:var(--accent)}
+  .hist .h-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .hist .chip{display:inline-flex;align-items:center;gap:7px;background:var(--panel2);
+    border:1px solid var(--line);border-radius:6px;padding:4px 8px;max-width:270px;
+    font-size:12.5px;cursor:pointer;transition:.15s}
+  .hist .chip:hover{border-color:var(--accent)}
+  .hist .chip .nm{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hist .chip .cd{color:var(--dim);font-family:ui-monospace,Consolas,monospace;font-size:11.5px}
+  .hist .chip .del{color:var(--dim);line-height:1;padding:0 2px;border-radius:3px;font-size:14px}
+  .hist .chip .del:hover{color:var(--bad);background:var(--chip)}
 
   /* 指标卡 */
   .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
@@ -185,6 +203,17 @@
       <button id="go">分析</button>
       <div class="sugg" id="sugg"></div>
     </div>
+    <!-- 历史搜索（localStorage，最多 50 条） -->
+    <div class="hist" id="histWrap" style="display:none">
+      <div class="h-k">
+        历史搜索 <b id="histCnt">0</b>
+        <span class="h-ops">
+          <a href="#" id="histToggle" style="display:none">展开全部</a>
+          <a href="#" id="histClear">清空</a>
+        </span>
+      </div>
+      <div class="h-list" id="histList"></div>
+    </div>
     <div class="muted" style="margin-top:10px">
       常用：
       <a href="#" data-c="510300">沪深300</a> ·
@@ -295,7 +324,7 @@
 
     <div id="r-chart" style="display:none;margin-top:22px">
       <div class="hd" style="margin-bottom:10px">
-        <h2>历史 PEG</h2>
+        <h2 id="histTitle">历史估值 / PEG</h2>
         <span class="bfst" id="bfStatus" style="display:none"></span>
         <span style="display:flex;gap:8px;align-items:center">
           <select id="histRange" style="padding:6px 9px;font-size:12.5px">
@@ -321,8 +350,63 @@
           </select>
           <select id="histMetric" style="padding:6px 9px;font-size:12.5px">
             <option value="peg" selected>PEG</option>
-            <option value="pe">PE（盈利股）</option>
-            <option value="pe_all">PE（含亏损·全样本）</option>
+            <option value="pe">PE-TTM（盈利股）</option>
+            <option value="pe_all">PE-TTM（含亏损·全样本）</option>
+            <option value="pe_static">PE-静态（上年年报·LYR）</option>
+            <option value="pb">PB</option>
+            <option value="ps">PS</option>
+            <option value="g_ttm">增速%</option>
+            <option value="g_deduct">扣非增速%</option>
+            <option value="deduct_peg">扣非PEG</option>
+            <option value="np_ttm">归母净利(亿)</option>
+            <option value="deduct_ttm">扣非净利(亿)</option>
+            <option value="div_yield">股息率%</option>
+            <optgroup label="技术指标（策略用）">
+              <option value="rsi14">RSI(14)</option>
+              <option value="adx14">ADX(14)</option>
+              <option value="pos20">20日位置 pos20</option>
+              <option value="dd120">120日跌幅 dd120</option>
+            </optgroup>
+          </select>
+        </span>
+      </div>
+      <div id="chartBody"></div>
+    </div>
+
+    <div id="r-chart2" style="display:none;margin-top:22px">
+      <div class="hd" style="margin-bottom:10px">
+        <h2 id="histTitle2">历史技术指标</h2>
+        <span style="display:flex;gap:8px;align-items:center">
+          <select id="histRange2" style="padding:6px 9px;font-size:12.5px">
+            <option value="30">近一月</option>
+            <option value="90">近一季</option>
+            <option value="182">近半年</option>
+            <option value="365" selected>近一年</option>
+            <option value="730">近两年</option>
+            <option value="1095">近三年</option>
+            <option value="1825">近五年</option>
+            <option value="0">全历史</option>
+          </select>
+          <select id="histBy2" style="padding:6px 9px;font-size:12.5px">
+            <option value="day" selected>按天</option>
+            <option value="year">按年</option>
+            <option value="quarter">按季</option>
+            <option value="month">按月</option>
+          </select>
+          <select id="histBasis2" style="padding:6px 9px;font-size:12.5px"
+                  title="与上方共用历史口径；切换会同时刷新两张图">
+            <option value="fixed" selected>最新持仓回溯</option>
+            <option value="pit">PIT 当时持仓</option>
+          </select>
+          <select id="histMetric2" style="padding:6px 9px;font-size:12.5px">
+            <option value="adx14" selected>ADX(14)</option>
+            <option value="rsi14">RSI(14)</option>
+            <option value="pos20">20日位置 pos20</option>
+            <option value="dd120">120日跌幅 dd120</option>
+            <option value="peg">PEG</option>
+            <option value="pe">PE-TTM（盈利股）</option>
+            <option value="pe_all">PE-TTM（含亏损·全样本）</option>
+            <option value="pe_static">PE-静态（上年年报·LYR）</option>
             <option value="pb">PB</option>
             <option value="ps">PS</option>
             <option value="g_ttm">增速%</option>
@@ -334,7 +418,7 @@
           </select>
         </span>
       </div>
-      <div id="chartBody"></div>
+      <div id="chartBody2"></div>
     </div>
 
     <div id="r-series" style="display:none;margin-top:22px">
@@ -385,6 +469,35 @@
           <th data-k="pe">PE</th><th data-k="g">增速%</th>
           <th data-k="peg">PEG</th><th data-k="coverage">覆盖率%</th>
           <th data-k="n_valid">有效/总数</th><th class="l">报告期</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ETF 策略买点扫描（仅手动触发） -->
+  <div class="card">
+    <div class="hd">
+      <h2>ETF 买点扫描 · RSI&lt;30 且 ADX&gt;20</h2>
+      <span style="display:flex;gap:8px;align-items:center">
+        <select id="stratLimit" style="padding:7px 10px;font-size:13px">
+          <option value="40" selected>规模前 40 只</option>
+          <option value="80">规模前 80 只</option>
+          <option value="150">规模前 150 只</option>
+        </select>
+        <button class="ghost" id="stratBtn" style="padding:7px 14px;font-size:13px">开始扫描买点</button>
+        <button class="ghost" id="stratCancel" style="padding:7px 14px;font-size:13px;display:none">取消</button>
+      </span>
+    </div>
+    <div class="muted" id="stratInfo">只在点击「开始扫描买点」后运行，不会自动扫描。规则：RSI(14)&lt;30 且 ADX(14)&gt;20；结果按 120 日跌幅从深到浅排列。</div>
+    <div class="bar" id="stratBar" style="display:none"><i></i></div>
+    <div class="tbl-wrap" id="stratWrap" style="display:none;margin-top:14px">
+      <table id="stratTbl">
+        <thead><tr>
+          <th class="l">#</th><th class="l">ETF</th><th class="l">代码</th>
+          <th>日期</th><th>收盘</th>
+          <th data-sk="rsi14">RSI14</th><th data-sk="adx14">ADX14</th>
+          <th data-sk="pos20">pos20</th><th data-sk="dd120">dd120</th>
         </tr></thead>
         <tbody></tbody>
       </table>
@@ -556,6 +669,8 @@
 
 <script>
 const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g,
+  c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 
 /* 统一请求封装：任何情况下都抛出「看得懂」的错误，
    绝不让 res.json() 的解析错误（如 Unexpected token 'U'）直接暴露给用户。 */
@@ -610,16 +725,17 @@ const kw = $('#kw'), sugg = $('#sugg');
 let idx = -1;
 
 let SUGG = [];
-function renderSugg(list) {
+function renderSugg(list, head) {
   SUGG = list;
   if (!list.length) { sugg.style.display = 'none'; return; }
-  sugg.innerHTML = list.slice(0, 40).map((e, i) =>
-    `<div data-i="${i}"><span class="nm">${e.name}</span>`
-    + `<span class="cd">${e.code}</span>`
-    + (e.type ? `<span class="cd" style="opacity:.7;margin-left:6px">${e.type}</span>` : '')
-    + `</div>`).join('');
+  sugg.innerHTML = (head ? `<div class="sh">${esc(head)}</div>` : '')
+    + list.slice(0, 50).map((e, i) =>
+      `<div data-i="${i}"><span class="nm">${esc(e.name)}</span>`
+      + `<span class="cd">${e.code}</span>`
+      + (e.type ? `<span class="cd" style="opacity:.7;margin-left:6px">${esc(e.type)}</span>` : '')
+      + `</div>`).join('');
   sugg.style.display = 'block';
-  sugg.querySelectorAll('div').forEach(d => d.onclick = () => choose(list[+d.dataset.i]));
+  sugg.querySelectorAll('div[data-i]').forEach(d => d.onclick = () => choose(list[+d.dataset.i]));
 }
 
 /* 全市场基金（约 2.8 万只，含场外）走服务端搜索；ETF 本地即时匹配 */
@@ -648,7 +764,7 @@ kw.oninput = () => {
   }
 };
 kw.onkeydown = e => {
-  const items = [...sugg.querySelectorAll('div')];
+  const items = [...sugg.querySelectorAll('div[data-i]')];
   if (e.key === 'ArrowDown') { e.preventDefault(); idx = Math.min(idx + 1, items.length - 1); }
   else if (e.key === 'ArrowUp') { e.preventDefault(); idx = Math.max(idx - 1, 0); }
   else if (e.key === 'Enter') {
@@ -673,6 +789,80 @@ $('#go').onclick = () => {
   if (m) analyze(m[1]);
   else if (picked) analyze(picked.code);
 };
+
+/* ---------------- 历史搜索（localStorage，最多 50 条） ---------------- */
+const SHIST_KEY = 'etfpeg.search.history.v1', SHIST_MAX = 50, SHIST_COLLAPSED = 12;
+let SHIST = [], histOpen = false;
+
+function loadHist() {
+  try {
+    const a = JSON.parse(localStorage.getItem(SHIST_KEY) || '[]');
+    if (!Array.isArray(a)) return [];
+    return a.filter(x => x && x.code).slice(0, SHIST_MAX)
+      .map(x => ({code: String(x.code), name: x.name || String(x.code), type: x.type || ''}));
+  } catch (e) { return []; }
+}
+function saveHist() {
+  try { localStorage.setItem(SHIST_KEY, JSON.stringify(SHIST)); } catch (e) {}
+}
+function addHist(code, name, type) {
+  if (!code) return;
+  const old = SHIST.find(x => x.code === code) || {};
+  SHIST = [{code: String(code), name: name || old.name || code, type: type || old.type || ''},
+           ...SHIST.filter(x => x.code !== code)].slice(0, SHIST_MAX);
+  saveHist(); renderHist();
+}
+function removeHist(code) {
+  SHIST = SHIST.filter(x => x.code !== code);
+  saveHist(); renderHist();
+}
+
+function renderHist() {
+  const wrap = $('#histWrap');
+  if (!SHIST.length) { wrap.style.display = 'none'; return; }
+  wrap.style.display = 'block';
+  $('#histCnt').textContent = SHIST.length;
+  $('#histList').innerHTML = SHIST.slice(0, histOpen ? SHIST_MAX : SHIST_COLLAPSED).map(h => `
+    <span class="chip" data-c="${h.code}" title="${esc(h.name)} (${h.code})${h.type ? ' · ' + esc(h.type) : ''}">
+      <span class="nm">${esc(h.name)}</span><span class="cd">${h.code}</span>
+      <span class="del" data-del="${h.code}" title="移出历史">×</span>
+    </span>`).join('');
+  const tg = $('#histToggle');
+  tg.style.display = SHIST.length > SHIST_COLLAPSED ? '' : 'none';
+  tg.textContent = histOpen ? '收起' : `展开全部（${SHIST.length}）`;
+}
+
+function pickHistory(code) {
+  const h = SHIST.find(x => x.code === code);
+  if (h) choose({code: h.code, name: h.name, type: h.type});
+}
+
+$('#histList').addEventListener('click', e => {
+  const del = e.target.closest('[data-del]');
+  if (del) { e.stopPropagation(); removeHist(del.dataset.del); return; }
+  const chip = e.target.closest('.chip[data-c]');
+  if (chip) pickHistory(chip.dataset.c);
+});
+$('#histToggle').onclick = e => { e.preventDefault(); histOpen = !histOpen; renderHist(); };
+$('#histClear').onclick = e => {
+  e.preventDefault();
+  if (!SHIST.length || !confirm(`确定清空全部 ${SHIST.length} 条历史搜索记录？`)) return;
+  SHIST = []; saveHist(); renderHist();
+};
+
+/* 聚焦空输入框时，下拉里也展示历史，可直接键盘选择 */
+kw.addEventListener('focus', () => {
+  if (kw.value.trim() || !SHIST.length) return;
+  renderSugg(SHIST.map(h => ({code: h.code, name: h.name, type: h.type})), '最近分析');
+});
+
+/* 点击搜索区域以外时收起下拉，避免遮住下方的历史标签 */
+document.addEventListener('click', e => {
+  if (!e.target.closest('.search')) sugg.style.display = 'none';
+});
+
+SHIST = loadHist();
+renderHist();
 
 /* ---------------- 单只分析 ---------------- */
 let CUR = null, SORT = {k: 'weight', asc: false};
@@ -709,6 +899,7 @@ async function analyze(code) {
     $('#r-history').style.display = 'none';
     $('#r-kline').style.display = 'none';
     $('#r-chart').style.display = 'none';
+    $('#r-chart2').style.display = 'none';
     $('#r-bf').style.display = 'none';
     $('#r-ai-btns').style.display = 'none';
     $('#r-tbl').querySelector('tbody').innerHTML = '';
@@ -716,6 +907,9 @@ async function analyze(code) {
 }
 
 function renderResult(d, mode) {
+  // 分析成功后写入搜索历史：联接基金记录用户搜索的那只，而不是穿透后的目标 ETF
+  const fh = d.feeder_from;
+  addHist(fh ? fh.code : d.code, fh ? fh.name : d.name, d.fund_type);
   $('#r-title').textContent = `${d.name} (${d.code})`;
   $('#r-meta').textContent =
     (d.feeder_from
@@ -744,6 +938,11 @@ function renderResult(d, mode) {
        ? '合计净利 ≤ 0，PE 无意义 → 看 PB / PS / 前瞻PE'
        : `Σw/Σ(w·净利/市值)，亏损股以负净利进分母`
          + (d.pe_all_coverage != null ? ` · 覆盖 ${d.pe_all_coverage.toFixed(0)}%` : ''), d: 2},
+    {k: 'PE-静态（LYR）', v: d.pe_static,
+     n: d.pe_static == null
+       ? '上年报盈利样本不足，静态 PE 无法计算'
+       : `Σw/Σ(w/静态PE)，分母为上一完整财年归母净利（非滚动四季）`
+         + (d.pe_static_coverage != null ? ` · 覆盖 ${d.pe_static_coverage.toFixed(0)}% 权重` : ''), d: 2},
     {k: '扣非PE（整体法）', v: d.deduct_pe,
      n: d.deduct_pe == null ? '扣非TTM 全为负，扣非PE 无意义'
        : 'Σw / Σ(w·扣非TTM/市值)，只含扣非TTM>0 的股票', d: 2},
@@ -874,6 +1073,7 @@ function plTable(d) {
   const rows = [
     {k: 'PE-TTM（盈利股）', cur: d.pe, v: pl.pe, lo: 0, hi: null},
     {k: 'PE-TTM（含亏损）', cur: d.pe_all, v: pl.pe_all, lo: 0, hi: null},
+    {k: 'PE（静态·上年年报）', cur: d.pe_static, v: pl.pe_static, lo: 0, hi: null},
     {k: 'PB', cur: d.pb, v: pl.pb, lo: 0, hi: null},
     {k: 'PS', cur: d.ps, v: pl.ps, lo: 0, hi: null},
   ].filter(r => r.v);
@@ -917,6 +1117,9 @@ function renderValuation(d) {
     {k: 'PE（含亏损整体法）', v: d.pe_all, cov: d.pe_all_coverage, u: '',
      n: 'Σw/Σ(w·净利/市值)，亏损股以负净利进分母（中证/Wind 通行口径）；'
        + '合计净利≤0 时为空（PE 无定义）'},
+    {k: 'PE（静态·上年年报）', v: d.pe_static, cov: d.pe_static_coverage, u: '',
+     n: 'Σw/Σ(w/PE_static)，分母是上一完整财年归母净利（LYR），非滚动四季；'
+       + '与 PE-TTM 的差额反映最近一年盈利变化'},
     {k: 'PB（市净率）', v: d.pb, cov: d.pb_coverage, u: '',
      n: 'Σw/Σ(w/PB)。周期底部 PE 为负或极高时，PB 是主要参照'},
     {k: 'PS（市销率·TTM）', v: d.ps, cov: d.ps_coverage, u: '',
@@ -1203,6 +1406,13 @@ async function pollJob() {
 // 否则用户切到 PIT 后点「复制给 AI」会把 Pit 序列带进报告
 let HIST = { daily: [], by_year: [], by_quarter: [], by_month: [], basis: 'fixed' };
 let KLN = null;   // ETF/基金 K 线数据 {kind, rows, last}
+const CHART1 = { wrap: '#r-chart', body: '#chartBody', title: '#histTitle',
+                 range: '#histRange', by: '#histBy', basis: '#histBasis',
+                 metric: '#histMetric' };
+const CHART2 = { wrap: '#r-chart2', body: '#chartBody2', title: '#histTitle2',
+                 range: '#histRange2', by: '#histBy2', basis: '#histBasis2',
+                 metric: '#histMetric2' };
+const CHARTS = [CHART1, CHART2];
 
 {
   const bfEnter = () => {
@@ -1231,16 +1441,18 @@ let KLN = null;   // ETF/基金 K 线数据 {kind, rows, last}
     }
     const r = d && d.result;
     if (!r || d.stage === '已取消') { $('#bfNote').textContent = '已取消回填'; return; }
-    // 回填 job 返回的是 fixed 序列（主口径）
-    HIST = { daily: r.daily || [], by_year: r.by_year || [],
-             by_quarter: r.by_quarter || [], by_month: r.by_month || [],
-             basis: 'fixed' };
-    // rows 是「区间内交易日数」：区间早已算满时函数会提前返回，并非本次新增
-    $('#bfNote').textContent =
-      `回填完成：共 ${r.rows} 个交易日（${r.daily && r.daily.length
-        ? r.daily[r.daily.length - 1].date + ' ~ ' + r.daily[0].date : '无'}）`;
-    drawHist();
-    renderDaily();
+    // 回填 job 返回的 daily 不带技术字段；重新走带 tech=1 的 loadHistory，
+    // 否则 RSI/ADX 图会被这份 daily 覆盖成“无数据”。
+    // rows 是「区间内交易日数」：区间早已算满时函数会提前返回，并非本次新增。
+    if (CUR) {
+      loadHistory(CUR.code);
+    } else {
+      HIST = { daily: r.daily || [], by_year: r.by_year || [],
+               by_quarter: r.by_quarter || [], by_month: r.by_month || [],
+               basis: 'fixed' };
+      CHARTS.forEach(c => drawHist(c));
+      renderDaily();
+    }
     loadStore();
   };
   JOB_RESUME['backfill'] = () => { bfEnter(); attachJob('backfill', bfTick, bfDone); };
@@ -1258,10 +1470,19 @@ let KLN = null;   // ETF/基金 K 线数据 {kind, rows, last}
   };
 }
 
-['histBy', 'histMetric', 'histRange'].forEach(id =>
-  $('#' + id).onchange = () => drawHist());
+CHARTS.forEach(cfg => [cfg.range, cfg.by, cfg.metric].forEach(sel => {
+  const el = $(sel);
+  if (el) el.onchange = () => drawHist(cfg);
+}));
 // 口径切换要重新拉序列（fixed/pit 是两套独立数据），不是单纯重绘
-$('#histBasis').onchange = () => { if (CUR) loadHistory(CUR.code); };
+$('#histBasis').onchange = () => {
+  $('#histBasis2').value = $('#histBasis').value;
+  if (CUR) loadHistory(CUR.code);
+};
+$('#histBasis2').onchange = () => {
+  $('#histBasis').value = $('#histBasis2').value;
+  if (CUR) loadHistory(CUR.code);
+};
 ['kBy', 'kRange'].forEach(id =>
   $('#' + id).onchange = () => drawKline());
 
@@ -1288,7 +1509,7 @@ async function loadHistory(code) {
   // 只读：取已有历史（日线 + 三种聚合一次拿全），不触发回填
   const basis = $('#histBasis') ? $('#histBasis').value : 'fixed';
   try {
-    const j = await api(`/api/history?code=${code}&years=10&by=all&basis=${basis}`);
+    const j = await api(`/api/history?code=${code}&years=10&by=all&basis=${basis}&tech=1`);
     if (j.ok && j.data && j.data.daily && j.data.daily.length >= 2) {
       HIST = { daily: j.data.daily, by_year: j.data.by_year || [],
                by_quarter: j.data.by_quarter || [], by_month: j.data.by_month || [],
@@ -1297,7 +1518,7 @@ async function loadHistory(code) {
       $('#bfNote').textContent =
         `已缓存 ${d.length} 个交易日（${d[d.length - 1].date} ~ ${d[0].date}）`
         + `，点「回填历史」可补全更长区间`;
-      drawHist();
+      CHARTS.forEach(c => drawHist(c));
       renderDaily();
       const stale = histStale(d[0].date);
       if (d.length >= 60 && !stale) {
@@ -1583,7 +1804,7 @@ function buildAiReport(d, hist, extra) {
       + bases.map((_, i) => s.g_series[i] == null ? '—' : s.g_series[i].toFixed(1) + '%').join(' | ')
       + ' |'));
     L.push('');
-    L.push('> 期别与「组合增速序列」一致，空值=该期无 TTM 数据（港股半年度财报或缺失）。');
+    L.push('> 表头为**参考基准期**；每只股票实际按**自己的财报期**由新到旧逐格取（第 N 列 = 该股第 N 期财报），逐格期次见界面个股卡片。空值=该格无 TTM 数据。');
     L.push('');
 
     const withDeduct = top20.filter(s => s.g_deduct_series
@@ -1635,7 +1856,7 @@ function buildAiReport(d, hist, extra) {
   if (withFin.length && bases.length) {
     L.push('### 前二十大持仓个股逐期财务明细（累计口径）');
     L.push('');
-    L.push('> 期别与「组合增速序列」一致，由新到旧；归母净利/营收为报告期**累计值**，同比为**累计同比**，与组合层的 TTM 增速口径不同。空行=该期无数据（港股半年度财报或未披露）。');
+    L.push('> 每只股票按**自己的财报期**由新到旧逐格排列（期别列即该格实际采用的报告），非全市场统一日历期；归母净利/营收为报告期**累计值**，同比为**累计同比**，与组合层的 TTM 增速口径不同。空行=该格无数据。');
     L.push('');
     withFin.forEach(s => {
       L.push(`**${s.name}（${s.code}）**｜权重 ${fmt(s.weight, 2)}%`);
@@ -1645,7 +1866,8 @@ function buildAiReport(d, hist, extra) {
       bases.forEach((b, i) => {
         const r = s.fin_series[i];
         if (!r) return;
-        L.push(`| ${b} | ${r.np != null ? fmt(r.np / 1e8, 1) : '—'}`
+        const lbl = (s.series_labels && s.series_labels[i]) || b;
+        L.push(`| ${lbl} | ${r.np != null ? fmt(r.np / 1e8, 1) : '—'}`
           + ` | ${r.np_yoy != null ? fmt(r.np_yoy, 1) + '%' : '—'}`
           + ` | ${r.revenue != null ? fmt(r.revenue / 1e8, 1) : '—'}`
           + ` | ${r.eps != null ? fmt(r.eps, 2) : '—'}`
@@ -1742,9 +1964,15 @@ function buildAiReport(d, hist, extra) {
     L.push(`- 最新${unitName}：${lastInfo.price != null ? Number(lastInfo.price).toFixed(kDec) : (lastK.c != null ? lastK.c.toFixed(kDec) : '—')}`);
     L.push(`- 最新交易日：${lastInfo.date || lastK.date}`);
     L.push(`- 当日涨跌：${lastInfo.pct != null ? (lastInfo.pct > 0 ? '+' : '') + lastInfo.pct.toFixed(2) + '%' : '—'}`);
-    if (isFundK && d.est_pct && d.est_pct.pct != null) {
-      L.push(`- 当天预测：${d.est_pct.pct > 0 ? '+' : ''}${d.est_pct.pct.toFixed(2)}%`
-        + `（按最新持仓成分股当日涨跌加权估算，覆盖 ${d.est_pct.coverage != null ? d.est_pct.coverage.toFixed(0) : '—'}% 权重）`);
+    if (isFundK && d.est_pct) {
+      const ep = d.est_pct;
+      if (ep.pct != null) {
+        L.push(`- 当天预测：${ep.pct > 0 ? '+' : ''}${ep.pct.toFixed(2)}%`
+          + `（按最新持仓成分股当日涨跌加权估算，覆盖 ${ep.coverage != null ? ep.coverage.toFixed(0) : '—'}% 权重`
+          + `${ep.asof ? `，行情 ${ep.asof.slice(11, 16)}` : ''}）`);
+      } else {
+        L.push(`- 当天预测：—（${ep.note || '实时行情不可用'}）`);
+      }
     }
     L.push(`- 历史区间（${firstK.date} ~ ${lastK.date}）：最高 ${hiK.toFixed(kDec)} / 最低 ${loK.toFixed(kDec)}`);
     L.push(`- 口径：${isFundK ? '单位净值（合成 K 线，o=前收/c=今收，周/月取首开末收+区间高低）' : '前复权日 K（周/月由日K聚合）'}`);
@@ -1790,10 +2018,11 @@ function buildAiReport(d, hist, extra) {
     L.push(`### 7.1 最近一个月逐日（${recentDaily[0].date} ~ `
       + `${recentDaily[recentDaily.length - 1].date}，${recentDaily.length} 个交易日）`);
     L.push('');
-    L.push('| 日期 | PE | PE含亏损 | 增速% | PEG | 扣非PE | 扣非增速% | 扣非PEG | 归母净利(亿) | 扣非净利(亿) | 覆盖率% |');
-    L.push('|---|---|---|---|---|---|---|---|---|---|---|');
+    L.push('| 日期 | PE-TTM | PE含亏损 | PE静态 | 增速% | PEG | 扣非PE | 扣非增速% | 扣非PEG | 归母净利(亿) | 扣非净利(亿) | 覆盖率% |');
+    L.push('|---|---|---|---|---|---|---|---|---|---|---|---|');
     recentDaily.forEach(r => L.push(
-      `| ${r.date} | ${fmt(r.pe, 2)} | ${fmt(r.pe_all, 2)} | ${fmt(r.g_ttm, 2)} | ${fmt(r.peg, 3)}`
+      `| ${r.date} | ${fmt(r.pe, 2)} | ${fmt(r.pe_all, 2)} | ${fmt(r.pe_static, 2)}`
+      + ` | ${fmt(r.g_ttm, 2)} | ${fmt(r.peg, 3)}`
       + ` | ${fmt(r.deduct_pe, 2)} | ${fmt(r.g_deduct, 2)} | ${fmt(r.deduct_peg, 3)}`
       + ` | ${r.np_ttm != null ? fmt(r.np_ttm / 1e8, 2) : '—'}`
       + ` | ${r.deduct_ttm != null ? fmt(r.deduct_ttm / 1e8, 2) : '—'}`
@@ -1806,12 +2035,13 @@ function buildAiReport(d, hist, extra) {
   if (months.length) {
     L.push(`### 7.2 逐月（全部历史，${months.length} 个月）`);
     L.push('');
-    L.push('| 月末 | PE-TTM | PE区间 | PE含亏损 | 增速% | PEG | PEG区间 | 扣非PE | 扣非增速% | 扣非PEG | PB | PS | 归母净利(亿) | 扣非净利(亿) | 股息率% | 覆盖率% |');
-    L.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+    L.push('| 月末 | PE-TTM | PE区间 | PE含亏损 | PE静态 | 增速% | PEG | PEG区间 | 扣非PE | 扣非增速% | 扣非PEG | PB | PS | 归母净利(亿) | 扣非净利(亿) | 股息率% | 覆盖率% |');
+    L.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
     months.forEach(m => L.push(
       `| ${m.date} | ${fmt(m.pe, 2)}`
       + ` | ${fmt(m.pe_lo, 2)}~${fmt(m.pe_hi, 2)}`
       + ` | ${fmt(m.pe_all, 2)}`
+      + ` | ${fmt(m.pe_static, 2)}`
       + ` | ${fmt(m.g_ttm, 2)} | ${fmt(m.peg, 3)}`
       + ` | ${m.peg_lo != null ? fmt(m.peg_lo, 3) + '~' + fmt(m.peg_hi, 3) : '—'}`
       + ` | ${fmt(m.deduct_pe, 2)} | ${fmt(m.g_deduct, 2)} | ${fmt(m.deduct_peg, 3)}`
@@ -1906,7 +2136,7 @@ async function ensureAiHist(code) {
   // 否则报告里的净利柱子与增速分母来自另一套持仓，口径会混
   if (HIST.daily && HIST.daily.length >= 2 && HIST.basis === 'fixed') return HIST;
   // AI 报告统一用 fixed（最新持仓回溯）：净利柱子与增速分母同一套持仓，可自洽解读
-  const j = await api(`/api/history?code=${code}&years=10&by=all&basis=fixed`);
+  const j = await api(`/api/history?code=${code}&years=10&by=all&basis=fixed&tech=1`);
   if (j.ok && j.data && j.data.daily) {
     HIST = { daily: j.data.daily, by_year: j.data.by_year || [],
              by_quarter: j.data.by_quarter || [], by_month: j.data.by_month || [],
@@ -2002,10 +2232,17 @@ $('#aiCopyBtn').onclick = e => copyAiReport(e.currentTarget);
 $('#aiDlBtn').onclick = e => downloadAiReport(e.currentTarget);
 
 /* 历史估值图：按年/季/月画柱状；按天：样本<100 画柱状，≥100 画折线 */
-function drawHist() {
-  const box = $('#r-chart'), body = $('#chartBody');
-  const metric = $('#histMetric').value;
-  const range = +($('#histRange')?.value || 0);   // 自然日，0=全部
+function drawHist(chart = CHART1) {
+  const cfg = chart || CHART1;
+  const box = $(cfg.wrap), body = $(cfg.body);
+  const metric = $(cfg.metric).value;
+  const TECH_METRICS = new Set(['rsi14', 'adx14', 'pos20', 'dd120']);
+  const DEC = { rsi14: 1, adx14: 1, pos20: 3, dd120: 3 };
+  const THRESH = { rsi14: 30, adx14: 20, pos20: 0.85 };
+  const isTech = TECH_METRICS.has(metric);
+  const titleEl = $(cfg.title);
+  if (titleEl) titleEl.textContent = isTech ? '历史技术指标' : '历史估值 / PEG';
+  const range = +($(cfg.range)?.value || 0);   // 自然日，0=全部
 
   // 1) 先用范围切日线快照（按天/年/季/月都基于这个切片，口径统一）
   // 注意 HIST.daily 是降序（新→旧，后端 get_history 用 ORDER BY d DESC），
@@ -2033,7 +2270,7 @@ function drawHist() {
     return [...m.entries()].map(([k, r]) => ({ ...r, key: k }));
   };
 
-  let by = $('#histBy').value;
+  let by = $(cfg.by).value;
   let rows = aggregate(by);
   let downgraded = false;
   if (rows.length < 2 && by !== 'day') {
@@ -2041,7 +2278,7 @@ function drawHist() {
       const nr = aggregate(ORDER[i]);
       if (nr.length >= 2) { by = ORDER[i]; rows = nr; downgraded = true; break; }
     }
-    if (by !== $('#histBy').value) $('#histBy').value = by;   // 同步下拉框
+    if (by !== $(cfg.by).value) $(cfg.by).value = by;   // 同步下拉框
   }
   if (rows.length < 2) { box.style.display = 'none'; return; }
   box.style.display = 'block';
@@ -2057,8 +2294,8 @@ function drawHist() {
   };
   const vals = rows.map(valOf).filter(v => v != null && isFinite(v));
   if (!vals.length) { body.innerHTML = '<div class="empty">无数据</div>'; return; }
-  // 按天且样本≥100 用折线（否则柱状）；折线纵轴不强制从 0 起，否则 PE 日间波动被压扁
-  const isLine = by === 'day' && rows.length >= 100;
+  // 按天且样本≥100 用折线（否则柱状）；技术指标一律折线，避免柱状从 0 起压扁 RSI/ADX
+  const isLine = isTech || (by === 'day' && rows.length >= 100);
   const lo = isLine ? Math.min(...vals) : Math.min(...vals, 0), hi = Math.max(...vals);
   const rng = (hi - lo) || 1;
   const y = v => PT + (H - PT - PB) * (1 - (v - lo) / rng);
@@ -2076,9 +2313,19 @@ function drawHist() {
       + ` text-anchor="middle">${t}</text>`;
   };
 
-  const MNAME = { peg: 'PEG', pe: 'PE(盈利股)', pe_all: 'PE(含亏损)', pb: 'PB', ps: 'PS',
+  const MNAME = { peg: 'PEG', pe: 'PE-TTM(盈利股)', pe_all: 'PE-TTM(含亏损)',
+                  pe_static: 'PE-静态(LYR)', pb: 'PB', ps: 'PS',
                   g_ttm: '增速%', g_deduct: '扣非增速%', deduct_peg: '扣非PEG',
-                  np_ttm: '归母净利(亿)', deduct_ttm: '扣非净利(亿)', div_yield: '股息率%' };
+                  np_ttm: '归母净利(亿)', deduct_ttm: '扣非净利(亿)', div_yield: '股息率%',
+                  rsi14: 'RSI(14)', adx14: 'ADX(14)', pos20: 'pos20', dd120: 'dd120' };
+  // 这些指标按年/季/月聚合时要显示区间极值（悬停提示用）
+  const WITH_RANGE = ['pe', 'pe_all', 'pe_static'];
+  const TECH_NOTE = {
+    rsi14: 'RSI(14)<30 为超卖，是策略买入条件之一；>70 为超买。',
+    adx14: 'ADX(14)>20 表示趋势强度够，是策略过滤条件；ADX 本身不辨方向。',
+    pos20: 'pos20>0.85 表示收盘价处于 20 日区间上方 15%，是策略卖出条件。',
+    dd120: 'dd120 越负表示离 120 日高点越远，用于候选排序。',
+  };
 
   let grid = '';
   for (let gy = 0; gy <= 4; gy++) {
@@ -2089,6 +2336,16 @@ function drawHist() {
 
   // 底部基准线，让横排标签有落脚点
   grid += `<line x1="${PL}" x2="${W - PR}" y1="${H - PB}" y2="${H - PB}" stroke="#2a3140"/>`;
+
+  // 技术指标的策略阈值参考线
+  if (isTech && THRESH[metric] != null &&
+      THRESH[metric] >= lo && THRESH[metric] <= hi) {
+    const tv = THRESH[metric], ty = y(tv);
+    grid += `<line x1="${PL}" x2="${W - PR}" y1="${ty.toFixed(1)}" y2="${ty.toFixed(1)}"`
+      + ` stroke="#d29922" stroke-width="1" stroke-dasharray="5 4"/>`
+      + `<text x="${W - PR - 2}" y="${(ty - 5).toFixed(1)}" fill="#d29922"`
+      + ` font-size="10.5" text-anchor="end">阈值 ${tv.toFixed(DEC[metric] || 2)}</text>`;
+  }
 
   let plot = '', labels = '';
 
@@ -2120,8 +2377,8 @@ function drawHist() {
           : (up ? '#4f9cf9' : '#f85149');
         plot += `<rect x="${(cx - bw / 2).toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}"`
           + ` width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(y1 - y0)).toFixed(1)}"`
-          + ` fill="${col}" rx="2"><title>${r.key}｜${MNAME[metric]} ${v.toFixed(metric === 'peg' ? 3 : 2)}`
-          + ((metric === 'pe' || metric === 'pe_all') && r[metric + '_lo'] != null
+          + ` fill="${col}" rx="2"><title>${r.key}｜${MNAME[metric]} ${v.toFixed(DEC[metric] || (metric === 'peg' ? 3 : 2))}`
+          + (WITH_RANGE.includes(metric) && r[metric + '_lo'] != null
             ? `｜区间 ${r[metric + '_lo'].toFixed(2)}~${r[metric + '_hi'] != null ? r[metric + '_hi'].toFixed(2) : '—'}`
             : '')
           + `｜持仓期 ${r.report_date || '—'}｜${r.days || 1} 个交易日</title></rect>`;
@@ -2131,15 +2388,22 @@ function drawHist() {
   }
 
   const unitName = by === 'year' ? '年' : by === 'quarter' ? '季度' : by === 'month' ? '月' : '交易日';
-  body.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block">${grid}${plot}${labels}</svg>`
+  body.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block">${grid}${plot}${labels}`
+    + `<g id="histHover" style="display:none;pointer-events:none">`
+    + `<line id="histHoverX" y1="${PT}" y2="${H - PB}" stroke="#8b949e" stroke-width="1" stroke-dasharray="3 3"/>`
+    + `<circle id="histHoverDot" r="3.6" fill="#4f9cf9" stroke="#0d1117" stroke-width="1.5"/>`
+    + `<g id="histHoverTip"><rect id="histHoverRect" rx="4" fill="#161b22" stroke="#30363d"/>`
+    + `<text id="histHoverText" fill="#e6edf3" font-size="11.5" dominant-baseline="middle"></text></g></g>`
+    + `<rect id="histHit" x="${PL}" y="${PT}" width="${W - PL - PR}" height="${H - PT - PB}"`
+    + ` fill="transparent" pointer-events="all" style="cursor:crosshair"/></svg>`
     + `<div class="muted" style="font-size:11.5px;margin-top:6px">
          ${downgraded ? `<span style="color:var(--warn)">范围太短，已自动切换为「按${by === 'day' ? '天' : unitName}」显示；</span> ` : ''}共 ${rows.length} 个${unitName}；`
     + (isLine
-        ? `按天逐日绘制折线，每个点 = 当日收盘后的估值快照。`
+        ? `按${unitName}逐点绘制折线，每个点 = 该${unitName}最后一个交易日的值；鼠标悬停可看日期和数值。`
         : by === 'day'
           ? `按天逐日绘制柱状图，每根 = 当日收盘后的估值快照。`
           : `柱高取该${unitName}<b>最后一个交易日</b>的值，悬停可见区间极值。`)
-    + (($('#histBasis') ? $('#histBasis').value : 'fixed') === 'fixed'
+    + (($(cfg.basis) ? $(cfg.basis).value : 'fixed') === 'fixed'
         ? ` <b>口径：最新持仓回溯</b>——全部历史统一用最新一期持仓（财报/行情仍按披露日），`
           + `柱子之间可比、增速分母与净利同源；持仓有前视，不适合回测。`
         : ` <b>口径：PIT 当时持仓</b>——每期用当时已披露的持仓，无前视；`
@@ -2166,14 +2430,83 @@ function drawHist() {
                       + `亏损股以负净利润进分母，不剔除任何成分股；`
                       + `只有当日合计净利 &gt; 0 才有柱子，合计亏损的时段为空（PE 无定义），`
                       + `此时应看 PB / PS / 前瞻PE。`
-                    : `上游个股每日 PE 最早 2018-01-02，更早无法回填。`)
+                    : metric === 'pe_static'
+                      ? `<b>静态 PE（LYR，上年年报口径）</b>：个股 PE = 当日总市值 ÷ `
+                        + `<b>上一完整财年</b>归母净利，再按持仓权重做整体法 Σw/Σ(w/PE)。`
+                        + `与 PE-TTM 的差别只在分母：TTM 是滚动最近四季，静态停在上一份年报，`
+                        + `年报披露后更换分母（A 股为 4 月底前）。两者差额反映最近一年的盈利变化：`
+                        + `静态 &gt; TTM = 盈利在改善，静态 &lt; TTM = 盈利在回落。`
+                        + `只统计年报盈利（PE&gt;0）的成分股；港股按公司财年年报自算。`
+                      : `上游个股每日 PE 最早 2018-01-02，更早无法回填。`)
     + (metric === 'g_ttm' || metric === 'g_deduct' || metric === 'np_ttm' || metric === 'deduct_ttm'
         ? ` <b>增速为什么是台阶状</b>：这几个指标由成分股财报驱动，只在披露新一期财报时变动，`
           + `季度内多是小幅漂移；「按季」取该季最后一个交易日的值（= 按月序列里每 3 根取 1 根），`
           + `所以按季柱子更少、台阶位置与按月一致。PE / PE含亏损 / PB / PS / PEG 由股价驱动，`
           + `按月与按季差别才明显。`
         : '')
+    + (isTech
+        ? `<br><span style="color:var(--txt)">${TECH_NOTE[metric] || ''}</span>`
+          + ` 技术指标按前复权日 K 计算，仅用于盘后观察；回测使用后复权，除息日附近数值可能略有差异。`
+        : '')
     + `</div>`;
+
+  // 折线图：鼠标悬停显示日期 + 具体数值
+  if (isLine) {
+    const svg = body.querySelector('svg');
+    const hit = body.querySelector('#histHit');
+    const hg = body.querySelector('#histHover');
+    const hx = body.querySelector('#histHoverX');
+    const dot = body.querySelector('#histHoverDot');
+    const trect = body.querySelector('#histHoverRect');
+    const ttext = body.querySelector('#histHoverText');
+    if (svg && hit && hg && hx && dot && trect && ttext) {
+      const dec = DEC[metric] || (metric === 'peg' ? 3 : 2);
+      const xAt = i => PL + iw * i + iw / 2;
+      const num = v => v != null && isFinite(v);
+      const hide = () => { hg.style.display = 'none'; };
+      const show = i => {
+        const r = rows[i], v = valOf(r);
+        if (!r || !num(v)) { hide(); return; }
+        const x = xAt(i), yy = y(v);
+        hg.style.display = '';
+        hx.setAttribute('x1', x.toFixed(1));
+        hx.setAttribute('x2', x.toFixed(1));
+        dot.setAttribute('cx', x.toFixed(1));
+        dot.setAttribute('cy', yy.toFixed(1));
+        ttext.textContent = `${r.date || r.key}   ${MNAME[metric] || metric} ${v.toFixed(dec)}`;
+        const bb = ttext.getBBox();
+        const tw = bb.width + 12, th = bb.height + 8;
+        let tx = x + 12, ty = yy - th - 8;
+        if (tx + tw > W - PR) tx = x - tw - 12;
+        if (tx < PL) tx = PL;
+        if (ty < PT) ty = yy + 10;
+        trect.setAttribute('x', tx.toFixed(1));
+        trect.setAttribute('y', ty.toFixed(1));
+        trect.setAttribute('width', tw.toFixed(1));
+        trect.setAttribute('height', th.toFixed(1));
+        ttext.setAttribute('x', (tx + 6).toFixed(1));
+        ttext.setAttribute('y', (ty + th / 2).toFixed(1));
+      };
+      hit.addEventListener('mousemove', ev => {
+        const rc = svg.getBoundingClientRect();
+        if (!rc.width) return;
+        const sx = (ev.clientX - rc.left) * W / rc.width;
+        let i = Math.round((sx - PL - iw / 2) / iw);
+        i = Math.max(0, Math.min(rows.length - 1, i));
+        if (!num(valOf(rows[i]))) {
+          let found = -1;
+          for (let d = 1; d < rows.length; d++) {
+            if (i - d >= 0 && num(valOf(rows[i - d]))) { found = i - d; break; }
+            if (i + d < rows.length && num(valOf(rows[i + d]))) { found = i + d; break; }
+          }
+          if (found < 0) { hide(); return; }
+          i = found;
+        }
+        show(i);
+      });
+      hit.addEventListener('mouseleave', hide);
+    }
+  }
 }
 
 /* ---------------- K 线（历史股价 / 净值） ---------------- */
@@ -2276,16 +2609,23 @@ function drawKline() {
 
   // 3.5) 当天预测（仅场外基金：按最新持仓成分股当日涨跌加权估算）
   const estEl = $('#klineEst');
-  if (isFund && CUR && CUR.est_pct && CUR.est_pct.pct != null) {
+  if (isFund && CUR && CUR.est_pct) {
     const ep = CUR.est_pct;
-    const upE = ep.pct >= 0;
-    estEl.style.display = 'block';
-    estEl.innerHTML =
-      `<span style="font-weight:600">当天预测</span> `
-      + `<b style="color:${upE ? '#f85149' : '#3fb950'};font-size:15px">${upE ? '+' : ''}${ep.pct.toFixed(2)}%</b>`
-      + `<span class="muted"> · 按最新持仓成分股当日涨跌加权估算`
-      + (ep.coverage != null ? ` · 覆盖 ${ep.coverage.toFixed(0)}% 权重` : '')
-      + `</span>`;
+    if (ep.pct != null) {
+      const upE = ep.pct >= 0;
+      estEl.style.display = 'block';
+      estEl.innerHTML =
+        `<span style="font-weight:600">当天预测</span> `
+        + `<b style="color:${upE ? '#f85149' : '#3fb950'};font-size:15px">${upE ? '+' : ''}${ep.pct.toFixed(2)}%</b>`
+        + `<span class="muted"> · 按最新持仓成分股当日涨跌加权估算`
+        + (ep.coverage != null ? ` · 覆盖 ${ep.coverage.toFixed(0)}% 权重` : '')
+        + (ep.asof ? ` · 行情 ${ep.asof.slice(11, 16)}` : '')
+        + `</span>`;
+    } else {
+      estEl.style.display = 'block';
+      estEl.innerHTML = `<span class="muted">当天预测暂缺：`
+        + `${ep.note || '实时行情不可用'}</span>`;
+    }
   } else {
     estEl.style.display = 'none';
   }
@@ -2340,6 +2680,11 @@ function renderDaily() {
   const box = $('#r-history'), body = $('#r-hist-body');
   const rows = HIST.daily || [];
   if (rows.length < 1) { box.style.display = 'none'; return; }
+  // 只有技术指标、没有估值历史（如 512220 的 K 线兜底）时不展示空的估值表
+  if (!rows.some(r => r.pe != null || r.peg != null || r.pb != null)) {
+    box.style.display = 'none';
+    return;
+  }
   box.style.display = 'block';
   $('#r-hist-note').textContent = `共 ${rows.length} 个交易日（${rows[rows.length - 1].date} ~ ${rows[0].date}）`;
   const tb = rows.slice(0, 12).map(r => `
@@ -2347,6 +2692,7 @@ function renderDaily() {
       <td class="l mono">${r.date}</td>
       <td>${fmt(r.pe)}</td>
       <td>${fmt(r.pe_all)}</td>
+      <td>${fmt(r.pe_static)}</td>
       <td class="${r.g_ttm > 0 ? 'g' : 'b'}">${pct(r.g_ttm, 1)}</td>
       <td class="${cls(r.peg)}"><b>${fmt(r.peg, 3)}</b></td>
       <td class="${(r.div_yield ?? 0) >= 3 ? 'g' : ''}">${pct(r.div_yield, 2)}</td>
@@ -2357,7 +2703,7 @@ function renderDaily() {
     <div class="tbl-wrap" style="max-height:260px">
       <table>
         <thead><tr>
-          <th class="l">日期</th><th>PE</th><th>PE含亏损</th><th>增速%</th><th>PEG</th><th>股息率%</th><th>覆盖%</th><th class="l">持仓期</th>
+          <th class="l">日期</th><th>PE-TTM</th><th>PE含亏损</th><th>PE静态</th><th>增速%</th><th>PEG</th><th>股息率%</th><th>覆盖%</th><th class="l">持仓期</th>
         </tr></thead>
         <tbody>${tb}</tbody>
       </table>
@@ -2548,6 +2894,9 @@ function toggleSeries(code) {
   const s = CUR.stocks.find(x => x.code === code);
   if (!s || !s.g_series) return;
   const bases = (CUR.fin_basis && CUR.fin_basis.series_bases) || [];
+  // 港股财年不统一、披露又晚，卡片标全市场基准期日期会被误读成「该公司出了
+  // 那一期报告」。后端已给出每格实际采用的报告期次（series_labels），优先用它。
+  const isHK = s.market === '116' || (String(code).length === 5 && /^\d+$/.test(code));
   const old = document.getElementById('ser-' + code);
   if (old) { old.remove(); return; }
   const tr = document.createElement('tr');
@@ -2555,7 +2904,7 @@ function toggleSeries(code) {
   tr.innerHTML = `<td colspan="14" style="background:#12171f;padding:10px 14px">
       <div style="font-size:12px;margin-bottom:6px">
         <b>${s.name}（${code}）</b> 近 ${s.g_series.length} 个报告期的 TTM 归母净利同比与环比
-        <span class="muted" style="font-size:11px">（扣非同比仅 A 股有；港股不披露扣非）</span>
+        <span class="muted" style="font-size:11px">（扣非同比仅 A 股有；港股不披露扣非；每格按各公司自己的财报期由新到旧排列）</span>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         ${s.g_series.map((v, i) => {
@@ -2570,10 +2919,11 @@ function toggleSeries(code) {
           const dd = s.g_deduct_series ? s.g_deduct_series[i] : null;
           const dc = dd == null ? '#8b949e' : (dd >= 0 ? '#3fb950' : '#f85149');
           const dt = dd == null ? '—' : dd.toFixed(1) + '%';
+          const lbl = (s.series_labels && s.series_labels[i]) || bases[i] || '#' + (i + 1);
           return `
-          <div style="min-width:96px;padding:5px 8px;background:#1c2230;border-radius:6px;
+          <div style="min-width:108px;padding:5px 8px;background:#1c2230;border-radius:6px;
                       border:1px solid #2a3140">
-            <div style="color:var(--dim);font-size:10.5px">${bases[i] || '#' + (i + 1)}</div>
+            <div style="color:var(--dim);font-size:10.5px">${lbl}</div>
             <div style="font-size:13px;font-weight:600;color:${c}">${t}</div>
             <div style="font-size:10.5px;color:${dc};margin-top:2px">扣非同比 ${dt}</div>
             <div style="font-size:10.5px;color:${qtc};margin-top:1px">TTM环比 ${qtt}</div>
@@ -2582,7 +2932,9 @@ function toggleSeries(code) {
         }).join('')}
       </div>
       <div class="muted" style="margin-top:6px;font-size:11px">
-        当前这行采用的报告：${s.fin_label || '—'}（披露日 ${s.fin_date || '—'}）
+        当前这行采用的报告：${s.fin_label || '—'}（${isHK
+          ? '报告期 ' + (s.fin_period || '—')
+          : '披露日 ' + (s.fin_date || '—')}）
       </div>
     </td>`;
   const row = [...document.querySelectorAll('#r-tbl tbody tr')]
@@ -3369,6 +3721,110 @@ function drawScan(k, asc) {
 document.querySelectorAll('#scanTbl th[data-k]').forEach(th => th.onclick = () => {
   const k = th.dataset.k;
   drawScan(k, SK.k === k ? !SK.asc : true);
+});
+
+/* ---------------- ETF 策略买点扫描（仅手动触发） ---------------- */
+let stratTimer = null, STRATDATA = [], SSK = {k: 'dd120', asc: true};
+$('#stratBtn').onclick = async () => {
+  $('#stratBtn').disabled = true;
+  $('#stratLimit').disabled = true;
+  $('#stratCancel').style.display = '';
+  $('#stratCancel').disabled = false;
+  $('#stratBar').style.display = 'block';
+  $('#stratBar').querySelector('i').style.width = '0%';
+  $('#stratWrap').style.display = 'none';
+  $('#stratInfo').innerHTML = '<span class="spinner"></span> 排队中…';
+  // 先起轮询再发启动请求，避免启动请求慢时界面假死
+  clearInterval(stratTimer);
+  stratTimer = setInterval(pollStrat, 1000);
+  pollStrat();
+  try {
+    const res = await fetch(`/api/strategy-scan/start?limit=${$('#stratLimit').value}`);
+    const j = await res.json().catch(() => ({}));
+    if (!j.ok) throw new Error(j.error || j.msg || '启动失败');
+  } catch (e) {
+    $('#stratInfo').innerHTML = `<span style="color:var(--bad)">启动失败：${e.message}</span>`;
+    clearInterval(stratTimer);
+    // 若失败原因是“已有扫描在运行”，保留取消按钮，让用户能先取消它
+    endStrat(true);
+  }
+};
+$('#stratCancel').onclick = () => {
+  fetch('/api/strategy-scan/cancel');
+  $('#stratCancel').disabled = true;
+  $('#stratInfo').innerHTML = '<span class="spinner"></span> 正在取消…';
+};
+
+function endStrat(keepCancel = false) {
+  $('#stratBtn').disabled = false;
+  $('#stratLimit').disabled = false;
+  $('#stratCancel').style.display = keepCancel ? '' : 'none';
+  $('#stratCancel').disabled = false;
+}
+
+async function pollStrat() {
+  let d;
+  try {
+    d = (await api('/api/strategy-scan/status')).data;
+  } catch (e) { return; }
+  if (d.error) {
+    clearInterval(stratTimer);
+    $('#stratInfo').innerHTML = `<span style="color:var(--bad)">出错：${d.error}</span>`;
+    endStrat();
+    return;
+  }
+  if (d.running) {
+    const p = d.total ? Math.round(d.done / d.total * 100) : 0;
+    $('#stratBar').querySelector('i').style.width = p + '%';
+    $('#stratInfo').innerHTML = d.total
+      ? `<span class="spinner"></span> ${d.done}/${d.total} 正在检查 ${d.current || ''}`
+        + `（范围 ${d.limit || '—'} 只）`
+      : `<span class="spinner"></span> ${d.stage || '准备中…'}`;
+    return;
+  }
+
+  clearInterval(stratTimer);
+  endStrat();
+  STRATDATA = d.results || [];
+  if (!STRATDATA.length) {
+    $('#stratInfo').textContent = d.stage === '已取消'
+      ? '已取消扫描'
+      : `扫描完成：共 ${d.scanned || 0} 只（范围 ${d.limit || '—'}），未发现符合 RSI<30 且 ADX>20 的 ETF。`;
+    return;
+  }
+  $('#stratBar').querySelector('i').style.width = '100%';
+  $('#stratInfo').textContent = `扫描完成：共 ${d.scanned || 0} 只（范围 ${d.limit || '—'}），`
+    + `失败 ${d.failed || 0} 只，命中 ${STRATDATA.length} 个买点（按 dd120 从深到浅）`;
+  $('#stratWrap').style.display = 'block';
+  drawStrat();
+}
+
+function drawStrat() {
+  const rows = STRATDATA.slice().sort((a, b) => {
+    const x = a[SSK.k], y = b[SSK.k];
+    if (x == null) return 1;
+    if (y == null) return -1;
+    return (x - y) * (SSK.asc ? 1 : -1);
+  });
+  $('#stratTbl').querySelector('tbody').innerHTML = rows.map((r, i) => `
+    <tr>
+      <td>${i + 1}</td>
+      <td class="l"><a href="#" onclick="analyze('${r.code}');return false">${r.name}</a></td>
+      <td class="l mono">${r.code}</td>
+      <td class="mono">${r.date || '—'}</td>
+      <td>${fmt(r.close, 3)}</td>
+      <td class="${r.rsi14 <= 30 ? 'g' : ''}">${fmt(r.rsi14, 1)}</td>
+      <td>${fmt(r.adx14, 1)}</td>
+      <td>${fmt(r.pos20, 3)}</td>
+      <td class="${r.dd120 != null && r.dd120 < 0 ? 'b' : ''}">${
+        r.dd120 != null ? (r.dd120 * 100).toFixed(1) + '%' : '—'}</td>
+    </tr>`).join('') || '<tr><td colspan="9" class="empty">无买点</td></tr>';
+}
+
+document.querySelectorAll('#stratTbl th[data-sk]').forEach(th => th.onclick = () => {
+  const k = th.dataset.sk;
+  SSK = {k, asc: SSK.k === k ? !SSK.asc : true};
+  drawStrat();
 });
 
 /* ---------------- PE 历史百分位排行 ---------------- */

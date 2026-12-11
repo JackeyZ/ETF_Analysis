@@ -1,0 +1,9 @@
+2021 select RSI32 ADX25 K4 pos0.85 | test 6.36% / -9.0% | train 8.70%
+2022 select RSI30 ADX20 K4 pos0.9 | test 4.66% / -20.8% | train 10.42%
+2023 select RSI32 ADX25 K4 pos0.85 | test 10.94% / -6.8% | train 13.33%
+2024 select RSI30 ADX25 K4 pos0.85 | test 10.71% / -8.7% | train 12.28%
+2025 select RSI30 ADX15 K4 pos0.85 | test 13.05% / -1.5% | train 15.83%
+2026 select RSI30 ADX25 K5 pos0.8 | test 8.69% / -4.9% | train 11.90%
+combined {'days': 1387, 'years': 5.684, 'cagr': 0.0904, 'max_dd': -0.2077, 'final': 1.6351, 'positive_folds': 6, 'folds': 6}
+default {'cagr': 0.1161, 'max_dd': -0.1414, 'final': 1.8672}
+saved walkforward_results.json

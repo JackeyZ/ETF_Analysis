@@ -1,0 +1,324 @@
+{
+ "grid": {
+  "rsi": [
+   25,
+   28,
+   30,
+   32
+  ],
+  "adx": [
+   15,
+   20,
+   25
+  ],
+  "K": [
+   4,
+   5
+  ],
+  "pos20": [
+   0.8,
+   0.85,
+   0.9
+  ]
+ },
+ "folds": [
+  {
+   "train": [
+    "2018-01-01",
+    "2020-12-31"
+   ],
+   "test": [
+    "2021-01-01",
+    "2021-12-31"
+   ],
+   "selected": {
+    "rsi": 32,
+    "adx": 25,
+    "K": 4,
+    "pos20": 0.85
+   },
+   "train_metrics": {
+    "cagr": 0.087,
+    "max_dd": -0.0888,
+    "calmar": 0.9794,
+    "sharpe": 0.7847,
+    "sortino": 1.3298,
+    "exposure": 0.1889,
+    "trades": 30,
+    "win_rate": 0.7333,
+    "avg_hold": 29.2667,
+    "final": 1.283
+   },
+   "test_metrics": {
+    "cagr": 0.0636,
+    "max_dd": -0.0898,
+    "calmar": 0.7077,
+    "sharpe": 0.478,
+    "sortino": 0.7249,
+    "exposure": 0.2488,
+    "trades": 11,
+    "win_rate": 0.7273,
+    "avg_hold": 29.6364,
+    "final": 1.063
+   },
+   "train_score": 0.2078
+  },
+  {
+   "train": [
+    "2019-01-01",
+    "2021-12-31"
+   ],
+   "test": [
+    "2022-01-01",
+    "2022-12-31"
+   ],
+   "selected": {
+    "rsi": 30,
+    "adx": 20,
+    "K": 4,
+    "pos20": 0.9
+   },
+   "train_metrics": {
+    "cagr": 0.1042,
+    "max_dd": -0.0727,
+    "calmar": 1.433,
+    "sharpe": 1.1239,
+    "sortino": 1.939,
+    "exposure": 0.2187,
+    "trades": 30,
+    "win_rate": 0.8667,
+    "avg_hold": 32.6,
+    "final": 1.3448
+   },
+   "test_metrics": {
+    "cagr": 0.0466,
+    "max_dd": -0.2077,
+    "calmar": 0.2242,
+    "sharpe": 0.2276,
+    "sortino": 0.3798,
+    "exposure": 0.4319,
+    "trades": 14,
+    "win_rate": 0.7143,
+    "avg_hold": 36.9286,
+    "final": 1.046
+   },
+   "train_score": 0.2879
+  },
+  {
+   "train": [
+    "2020-01-01",
+    "2022-12-31"
+   ],
+   "test": [
+    "2023-01-01",
+    "2023-12-31"
+   ],
+   "selected": {
+    "rsi": 32,
+    "adx": 25,
+    "K": 4,
+    "pos20": 0.85
+   },
+   "train_metrics": {
+    "cagr": 0.1333,
+    "max_dd": -0.0982,
+    "calmar": 1.3574,
+    "sharpe": 0.901,
+    "sortino": 1.5752,
+    "exposure": 0.2829,
+    "trades": 43,
+    "win_rate": 0.7907,
+    "avg_hold": 25.3023,
+    "final": 1.452
+   },
+   "test_metrics": {
+    "cagr": 0.1094,
+    "max_dd": -0.0681,
+    "calmar": 1.6055,
+    "sharpe": 0.8497,
+    "sortino": 1.7887,
+    "exposure": 0.3737,
+    "trades": 14,
+    "win_rate": 0.7857,
+    "avg_hold": 34.9286,
+    "final": 1.108
+   },
+   "train_score": 0.297
+  },
+  {
+   "train": [
+    "2021-01-01",
+    "2023-12-31"
+   ],
+   "test": [
+    "2024-01-01",
+    "2024-12-31"
+   ],
+   "selected": {
+    "rsi": 30,
+    "adx": 25,
+    "K": 4,
+    "pos20": 0.85
+   },
+   "train_metrics": {
+    "cagr": 0.1228,
+    "max_dd": -0.1019,
+    "calmar": 1.2046,
+    "sharpe": 0.8039,
+    "sortino": 1.4537,
+    "exposure": 0.3001,
+    "trades": 45,
+    "win_rate": 0.8222,
+    "avg_hold": 28.0667,
+    "final": 1.4114
+   },
+   "test_metrics": {
+    "cagr": 0.1071,
+    "max_dd": -0.0871,
+    "calmar": 1.2294,
+    "sharpe": 0.8571,
+    "sortino": 1.5793,
+    "exposure": 0.2339,
+    "trades": 11,
+    "win_rate": 0.7273,
+    "avg_hold": 31.1818,
+    "final": 1.1057
+   },
+   "train_score": 0.2666
+  },
+  {
+   "train": [
+    "2022-01-01",
+    "2024-12-31"
+   ],
+   "test": [
+    "2025-01-01",
+    "2025-12-31"
+   ],
+   "selected": {
+    "rsi": 30,
+    "adx": 15,
+    "K": 4,
+    "pos20": 0.85
+   },
+   "train_metrics": {
+    "cagr": 0.1583,
+    "max_dd": -0.1252,
+    "calmar": 1.2642,
+    "sharpe": 0.9474,
+    "sortino": 1.8337,
+    "exposure": 0.3473,
+    "trades": 49,
+    "win_rate": 0.7959,
+    "avg_hold": 30.1429,
+    "final": 1.5476
+   },
+   "test_metrics": {
+    "cagr": 0.1305,
+    "max_dd": -0.0149,
+    "calmar": 8.7609,
+    "sharpe": 2.2211,
+    "sortino": 5.0533,
+    "exposure": 0.1454,
+    "trades": 12,
+    "win_rate": 0.9167,
+    "avg_hold": 20.9167,
+    "final": 1.1293
+   },
+   "train_score": 0.3004
+  },
+  {
+   "train": [
+    "2023-01-01",
+    "2025-12-31"
+   ],
+   "test": [
+    "2026-01-01",
+    "2026-09-30"
+   ],
+   "selected": {
+    "rsi": 30,
+    "adx": 25,
+    "K": 5,
+    "pos20": 0.8
+   },
+   "train_metrics": {
+    "cagr": 0.119,
+    "max_dd": -0.0753,
+    "calmar": 1.5813,
+    "sharpe": 1.2539,
+    "sortino": 2.5498,
+    "exposure": 0.1882,
+    "trades": 44,
+    "win_rate": 0.7727,
+    "avg_hold": 26.3182,
+    "final": 1.3973
+   },
+   "test_metrics": {
+    "cagr": 0.0869,
+    "max_dd": -0.0494,
+    "calmar": 1.7583,
+    "sharpe": 0.6881,
+    "sortino": 1.2621,
+    "exposure": 0.2429,
+    "trades": 15,
+    "win_rate": 0.8667,
+    "avg_hold": 21.4,
+    "final": 1.0634
+   },
+   "train_score": 0.3205
+  }
+ ],
+ "combined": {
+  "days": 1387,
+  "years": 5.684,
+  "cagr": 0.0904,
+  "max_dd": -0.2077,
+  "final": 1.6351,
+  "positive_folds": 6,
+  "folds": 6
+ },
+ "selected": [
+  {
+   "rsi": 32,
+   "adx": 25,
+   "K": 4,
+   "pos20": 0.85
+  },
+  {
+   "rsi": 30,
+   "adx": 20,
+   "K": 4,
+   "pos20": 0.9
+  },
+  {
+   "rsi": 32,
+   "adx": 25,
+   "K": 4,
+   "pos20": 0.85
+  },
+  {
+   "rsi": 30,
+   "adx": 25,
+   "K": 4,
+   "pos20": 0.85
+  },
+  {
+   "rsi": 30,
+   "adx": 15,
+   "K": 4,
+   "pos20": 0.85
+  },
+  {
+   "rsi": 30,
+   "adx": 25,
+   "K": 5,
+   "pos20": 0.8
+  }
+ ],
+ "default_frozen": {
+  "cagr": 0.1161,
+  "max_dd": -0.1414,
+  "final": 1.8672
+ }
+}

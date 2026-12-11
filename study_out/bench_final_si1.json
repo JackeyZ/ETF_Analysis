@@ -1,0 +1,97 @@
+{
+ "510210": {
+  "name": "上证指数ETF富国",
+  "strat": {
+   "cagr": 0.0517,
+   "max_dd": -0.1257,
+   "calmar": 0.4117,
+   "sharpe": 0.4401,
+   "exposure": 0.1741,
+   "trades": 14,
+   "win_rate": 0.7857,
+   "avg_hold": 26.3571
+  },
+  "bh": {
+   "cagr": 0.0474,
+   "max_dd": -0.2822,
+   "calmar": 0.168,
+   "sharpe": 0.2447
+  }
+ },
+ "512220": {
+  "name": "中证TMTETF景顺",
+  "strat": {
+   "cagr": 0.0315,
+   "max_dd": -0.3128,
+   "calmar": 0.1006,
+   "sharpe": 0.1578,
+   "exposure": 0.1249,
+   "trades": 10,
+   "win_rate": 0.5,
+   "avg_hold": 26.2
+  },
+  "bh": {
+   "cagr": 0.1144,
+   "max_dd": -0.4469,
+   "calmar": 0.256,
+   "sharpe": 0.4391
+  }
+ },
+ "159920": {
+  "name": "恒生ETF华夏",
+  "strat": {
+   "cagr": 0.0633,
+   "max_dd": -0.1563,
+   "calmar": 0.405,
+   "sharpe": 0.5024,
+   "exposure": 0.1286,
+   "trades": 12,
+   "win_rate": 0.8333,
+   "avg_hold": 22.75
+  },
+  "bh": {
+   "cagr": -0.0044,
+   "max_dd": -0.4521,
+   "calmar": -0.0098,
+   "sharpe": -0.038
+  }
+ },
+ "512890": {
+  "name": "红利低波ETF华泰柏瑞",
+  "strat": {
+   "cagr": 0.1003,
+   "max_dd": -0.0973,
+   "calmar": 1.0314,
+   "sharpe": 1.2828,
+   "exposure": 0.1082,
+   "trades": 12,
+   "win_rate": 1.0,
+   "avg_hold": 16.8333
+  },
+  "bh": {
+   "cagr": 0.1211,
+   "max_dd": -0.1653,
+   "calmar": 0.7327,
+   "sharpe": 0.6488
+  }
+ },
+ "510300": {
+  "name": "沪深300ETF华泰柏瑞",
+  "strat": {
+   "cagr": 0.0509,
+   "max_dd": -0.1865,
+   "calmar": 0.2731,
+   "sharpe": 0.4718,
+   "exposure": 0.1455,
+   "trades": 12,
+   "win_rate": 0.75,
+   "avg_hold": 25.5833
+  },
+  "bh": {
+   "cagr": 0.0244,
+   "max_dd": -0.3847,
+   "calmar": 0.0634,
+   "sharpe": 0.1033
+  }
+ }
+}

@@ -1,0 +1,91 @@
+== singles ==
+  rsi30   TR   9.92%/ -12.5% OOS  12.09%/  -6.7%
+  adx20   TR   8.84%/ -24.4% OOS   2.87%/ -20.1%
+  dd60    TR   5.81%/ -22.4% OOS   9.76%/ -18.5%
+  macdh   TR   7.70%/ -22.0% OOS   7.44%/ -14.7%
+  vol     TR   2.98%/ -22.2% OOS  10.75%/ -10.7%
+  pe40    TR   6.31%/ -22.0% OOS   5.29%/ -14.6%
+
+== 2-factor AND ==
+  rsi30+adx20    TR  10.06%/ -12.5% OOS  13.54%/  -6.7%
+  rsi30+dd60     TR   8.84%/ -11.9% OOS  10.87%/  -6.6%
+  rsi30+kdj20    TR   8.90%/ -13.0% OOS  12.09%/  -6.7%
+  rsi30+vol      TR   5.64%/  -9.8% OOS   7.08%/  -3.3%
+  rsi30+pe40     TR   7.67%/ -12.5% OOS   9.70%/  -6.7%
+  adx20+ma200    TR   1.32%/ -30.4% OOS   2.57%/ -19.4%
+  adx20+dd60     TR   8.78%/ -18.0% OOS  17.02%/  -9.6%
+  adx20+macdh    TR   7.05%/ -20.2% OOS   2.79%/ -13.1%
+  adx20+kdj20    TR   3.38%/ -24.1% OOS   3.40%/ -16.2%
+  adx20+vol      TR   1.30%/ -22.6% OOS   3.41%/ -16.1%
+  adx20+pe40     TR   8.34%/ -17.4% OOS   4.48%/ -11.6%
+  ma200+dd60     TR   2.45%/ -19.5% OOS   5.94%/ -14.7%
+  ma200+macdh    TR   0.22%/ -31.2% OOS   1.64%/ -18.1%
+  ma200+vol      TR   0.38%/ -23.6% OOS   4.66%/ -16.5%
+  ma200+pe40     TR   1.04%/ -29.6% OOS   6.59%/ -12.2%
+  dd60+macdh     TR   4.24%/ -14.5% OOS   9.35%/ -12.6%
+  dd60+kdj20     TR   4.11%/ -20.7% OOS  10.25%/ -16.3%
+  dd60+vol       TR   5.87%/ -15.0% OOS  10.33%/  -9.2%
+  dd60+pe40      TR   7.52%/ -17.3% OOS   5.97%/ -14.0%
+  macdh+kdj20    TR   4.12%/ -16.0% OOS   4.69%/ -10.2%
+  macdh+vol      TR   5.32%/ -20.3% OOS   9.20%/ -10.2%
+  macdh+pe40     TR   2.94%/ -25.8% OOS   9.31%/  -6.4%
+  kdj20+vol      TR   0.88%/ -20.7% OOS   6.05%/ -14.0%
+  vol+pe40       TR   4.83%/ -16.1% OOS   6.82%/  -6.8%
+
+== 3-factor AND ==
+
+== 4-factor AND ==
+
+== VOTE fusion ==
+  V2/core4         TR   5.36%/ -25.2% OOS   0.00%/ -18.6%
+  V3/core4         TR   6.45%/ -19.2% OOS  16.09%/ -10.9%
+  V2/mom4          TR   8.16%/ -21.7% OOS   1.48%/ -21.4%
+  V3/mom4          TR   8.17%/ -17.9% OOS  11.66%/  -7.6%
+  V2/value5        TR   3.49%/ -31.6% OOS   0.31%/ -22.1%
+  V3/value5        TR   5.11%/ -23.0% OOS  14.35%/ -10.1%
+  V4/value5        TR   8.83%/ -10.2% OOS  10.84%/  -7.9%
+  V2/mix6          TR   6.57%/ -22.4% OOS   6.60%/ -13.6%
+  V3/mix6          TR   5.75%/ -22.9% OOS  10.15%/ -16.6%
+  V4/mix6          TR   4.80%/ -16.8% OOS   6.78%/ -18.4%
+
+== structured fusion: regime AND trigger ==
+  regime(adx) & (rsi|kdj|macdh)            TR   7.23%/ -21.7% OOS   1.89%/ -21.6%
+  regime(adx+ma200) & (rsi|macdh)          TR   1.23%/ -24.0% OOS   7.05%/ -12.8%
+  regime(adx+ma200) & (rsi|dd60)           TR   1.69%/ -20.5% OOS   8.24%/ -18.5%
+
+== fundamental fusion ==
+  g0    +rsi<30         TR   6.43%/ -12.3% OOS  11.99%/  -6.7%
+  g0    +rsi<30+adx>20  TR   7.76%/ -12.8% OOS  13.47%/  -6.7%
+  peg15 +rsi<30         TR   6.42%/ -11.8% OOS  11.78%/  -6.3%
+  peg15 +rsi<30+adx>20  TR   6.85%/ -12.1% OOS  11.95%/  -4.3%
+  dy60  +rsi<30         TR   4.60%/ -14.0% OOS   7.80%/  -6.0%
+  dy60  +rsi<30+adx>20  TR   5.03%/ -14.0% OOS   8.34%/  -4.2%
+
+== exit fusion (entry = rsi<30 & adx>20) ==
+  pos20            TR  10.06%/ -12.5% OOS  13.54%/  -6.7%
+  pos20|kdj        TR   7.66%/ -13.3% OOS  10.07%/  -5.6%
+  pos20|macd       TR   6.88%/ -15.2% OOS  12.16%/  -5.7%
+  pos20|px200      TR   2.60%/ -10.3% OOS  12.17%/  -1.5%
+  pos20|kdj|macd   TR   6.45%/ -10.6% OOS  10.84%/  -4.7%
+  pos20|rsi70      TR  10.06%/ -12.5% OOS  13.54%/  -6.7%
+
+== TOP 15 by train score (111 valid configs) ==
+  V4/value5                            TR   8.83%/ -10.2% OOS  10.84%/  -7.9% FULL   9.00%/ -10.2%
+  rsi30+adx20                          TR  10.06%/ -12.5% OOS  13.54%/  -6.7% FULL  10.74%/ -12.5%
+  rsi30+adx20+dd60+pe40                TR   8.10%/ -10.2% OOS   9.87%/  -6.6% FULL   8.44%/ -10.2%
+  rsi30+adx20+dd60                     TR   8.87%/ -11.9% OOS  13.85%/  -6.6% FULL   9.84%/ -11.9%
+  rsi30+dd60                           TR   8.84%/ -11.9% OOS  10.87%/  -6.6% FULL   9.24%/ -11.9%
+  rsi30+dd60+pe40                      TR   7.87%/ -10.2% OOS   8.73%/  -6.6% FULL   8.04%/ -10.2%
+  rsi30+adx20+kdj20                    TR   8.97%/ -13.0% OOS  13.42%/  -6.7% FULL   9.83%/ -13.0%
+  rsi30+kdj20                          TR   8.90%/ -13.0% OOS  12.09%/  -6.7% FULL   9.52%/ -13.0%
+  rsi30+dd60+kdj20+pe40                TR   7.95%/ -10.9% OOS   8.73%/  -6.6% FULL   8.10%/ -10.9%
+  rsi30+adx20+kdj20+pe40               TR   8.42%/ -12.5% OOS  10.08%/  -6.7% FULL   8.75%/ -12.5%
+  rsi30+adx20+pe40                     TR   8.41%/ -12.5% OOS  10.08%/  -6.7% FULL   8.73%/ -12.5%
+  adx20+dd60+pe40                      TR   8.82%/ -14.3% OOS   6.10%/ -10.0% FULL   8.20%/ -14.3%
+  adx20+dd60+kdj20+pe40                TR   8.28%/ -13.3% OOS   7.83%/  -7.9% FULL   8.13%/ -13.3%
+  adx20+dd60+macdh+kdj20               TR   7.46%/ -11.4% OOS  10.04%/  -1.7% FULL   7.93%/ -11.4%
+  rsi30+pe40                           TR   7.67%/ -12.5% OOS   9.70%/  -6.7% FULL   8.07%/ -12.5%
+
+BASE rsi<30 & adx>20: {'train_m': {'cagr': 0.1006, 'max_dd': -0.1253, 'calmar': 0.8033, 'sharpe': 0.7105, 'sortino': 1.2718, 'exposure': 0.2862, 'trades': 92, 'win_rate': 0.75, 'avg_hold': 30.9457, 'final': 1.9488}, 'oos_m': {'cagr': 0.1354, 'max_dd': -0.0669, 'calmar': 2.023, 'sharpe': 1.1581, 'sortino': 2.0749, 'exposure': 0.249, 'trades': 28, 'win_rate': 0.8571, 'avg_hold': 23.1429, 'final': 1.2462}, 'full_m': {'cagr': 0.1074, 'max_dd': -0.1253, 'calmar': 0.8576, 'sharpe': 0.7849, 'sortino': 1.404, 'exposure': 0.2788, 'trades': 120, 'win_rate': 0.775, 'avg_hold': 29.125, 'final': 2.4287}}
+
+saved fusion_results.json in 43s

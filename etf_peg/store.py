@@ -117,6 +117,9 @@ class Store:
                 report_type TEXT, fiscal_year TEXT,
                 -- 扣非归母净利润（元）：A 股来自利润表接口，港股无此概念保持 NULL
                 deduct_np REAL,
+                -- 该行首次入库时间：港股源接口无披露日，PIT 生效日取
+                -- min(法定披露期限, 首见时间)。只在首次写入时记录，刷新不覆盖
+                first_seen TEXT,
                 PRIMARY KEY (period, code)
             ) WITHOUT ROWID;
             CREATE INDEX IF NOT EXISTS ix_fin_period ON fin(period);
@@ -125,7 +128,11 @@ class Store:
             CREATE TABLE IF NOT EXISTS fin_period (
                 period TEXT PRIMARY KEY,
                 rows INTEGER, settled INTEGER DEFAULT 0, fetched_at TEXT,
-                v2 INTEGER DEFAULT 0
+                v2 INTEGER DEFAULT 0,
+                -- 上次整期拉取时的上游已披露家数（含被本地跳过的非港币公司）。
+                -- 港股披露探活的比对基准：上游 count 变多才整期重拉。
+                -- 不能拿本地行数比——非港币记账公司被跳过，本地恒小于上游
+                up_rows INTEGER
             );
 
             CREATE TABLE IF NOT EXISTS holding (
@@ -216,6 +223,9 @@ class Store:
                 deduct_pe REAL,
                 g_deduct REAL,
                 deduct_peg REAL,
+                -- v12：静态 PE（LYR）= Σw / Σ(w/PE_static_i)，个股分母是
+                -- 「上一完整财年归母净利」，与 TTM 口径并列供历史图切换
+                pe_static REAL,
                 -- v10：口径维度。fixed=最新持仓回溯（默认，柱子间可比），
                 -- pit=每期用当时已知持仓（无前视，但含调仓噪音）
                 basis TEXT NOT NULL DEFAULT 'pit',
@@ -304,6 +314,9 @@ class Store:
             _fp_cols = {r[1] for r in c.execute("PRAGMA table_info(fin_period)")}
             if "v2" not in _fp_cols:
                 c.execute("ALTER TABLE fin_period ADD COLUMN v2 INTEGER DEFAULT 0")
+            # 上次整期拉取时的上游家数（港股披露探活的比对基准）
+            if "up_rows" not in _fp_cols:
+                c.execute("ALTER TABLE fin_period ADD COLUMN up_rows INTEGER")
             _ed_cols = {r[1] for r in c.execute("PRAGMA table_info(etf_daily)")}
             for _col in ("pb", "ps", "div_yield", "pe_pct", "pb_pct", "ps_pct"):
                 if _col not in _ed_cols:
@@ -353,6 +366,11 @@ class Store:
             for _col in ("pe_all", "pe_all_coverage"):
                 if _col not in _ed_cols:
                     c.execute(f"ALTER TABLE etf_daily ADD COLUMN {_col} REAL")
+            # v12：静态 PE（LYR）。老库补列，历史行 NULL，
+            # 由 CALC_VERSION 升版后的强制全量重算补齐（同 v11 的处理方式）。
+            _ed_cols = {r[1] for r in c.execute("PRAGMA table_info(etf_daily)")}
+            if "pe_static" not in _ed_cols:
+                c.execute("ALTER TABLE etf_daily ADD COLUMN pe_static REAL")
             # 港股：PE 要求市值与净利同币种，股本用于按报告期还原历史市值
             if "currency" not in cols:
                 c.execute("ALTER TABLE fin ADD COLUMN currency TEXT")
@@ -366,6 +384,10 @@ class Store:
             # 扣非归母净利润（v4：成分股明细要展示 TTM 扣非及其上年同期）
             if "deduct_np" not in cols:
                 c.execute("ALTER TABLE fin ADD COLUMN deduct_np REAL")
+            # 首次入库时间（v5）：港股源接口没有披露日，PIT 生效日取
+            # min(法定披露期限, 首见时间)——见 hk.build_hk_ttm_timelines
+            if "first_seen" not in cols:
+                c.execute("ALTER TABLE fin ADD COLUMN first_seen TEXT")
             if "market" not in {r[1] for r in c.execute("PRAGMA table_info(holding)")}:
                 c.execute("ALTER TABLE holding ADD COLUMN market TEXT")
             # 长尾权重的来源期（合并口径）；老库补列，历史行为 NULL 即「纯单期持仓」
@@ -446,13 +468,18 @@ class Store:
         for i in range(0, len(codes), B):
             chunk = codes[i:i + B]
             ph = ",".join("?" * len(chunk))
-            for code, pnp, yoy, nd, cur, sh, rev, bps, eq, divr, dps, tliab, cash, op, eps, roe, dnp \
+            for code, pnp, yoy, nd, nts, cur, sh, rev, bps, eq, divr, dps, tliab, cash, op, eps, roe, dnp \
                     in self._conn().execute(
-                    f"SELECT code,parent_np,np_yoy,notice_date,currency,shares,"
+                    f"SELECT code,parent_np,np_yoy,notice_date,notice_ts,currency,shares,"
                     f"revenue,bps,equity,dividend_rate,dps,total_liab,end_cash,op_profit,"
                     f"eps,roe,deduct_np "
                     f"FROM fin WHERE period=? AND code IN ({ph})", (period, *chunk)):
+                # notice_ts 必须一起取：PIT 生效日取公告日与上游入库时刻的较早者
+                # （peg._eff_date），少了它，盘后披露、公告日记成次日的公司
+                # （688981 中芯国际 2026 三季报）在序列里会被判成「还没披露」，
+                # 主行已是三季报、近 N 期卡片却仍是中报。
                 out[code] = {"parent_np": pnp, "np_yoy": yoy, "notice_date": nd,
+                             "notice_ts": nts,
                              "currency": cur, "shares": sh, "revenue": rev,
                              "bps": bps, "equity": eq, "dividend_rate": divr, "dps": dps,
                              "total_liab": tliab, "end_cash": cash, "op_profit": op,
@@ -472,27 +499,41 @@ class Store:
             "SELECT report_date, shares FROM fin WHERE code=? AND shares IS NOT NULL "
             "ORDER BY report_date", (code,))]
 
-    def save_fin(self, period: str, data: Dict[str, dict], settled: bool) -> None:
+    def save_fin(self, period: str, data: Dict[str, dict], settled: bool,
+                 up_rows: Optional[int] = None) -> None:
         self.init()
         with _WRITE_LOCK:
             c = self._conn()
+            # 首次入库时间：整期 DELETE 重写会把它一起丢掉，先抄出来。
+            # 旧行保留原值（不随 6h/force 刷新漂移），新出现的行记当前时刻
+            seen = {code: ts for code, ts in c.execute(
+                "SELECT code, first_seen FROM fin "
+                "WHERE period=? AND first_seen IS NOT NULL", (period,))}
+            now_ts = _now()
+            # 上游家数基准：调用方没给时保留旧值（A 股路径不传，不覆盖港股写的）
+            if up_rows is None:
+                row = c.execute("SELECT up_rows FROM fin_period WHERE period=?",
+                                (period,)).fetchone()
+                up_rows = row[0] if row else None
             c.execute("DELETE FROM fin WHERE period=?", (period,))
             c.executemany(
                 "INSERT OR REPLACE INTO fin (period,code,name,parent_np,np_yoy,revenue,"
                 "rev_yoy,eps,roe,report_date,notice_date,notice_ts,currency,shares,"
                 "bps,equity,dividend_rate,dps,total_liab,end_cash,op_profit,"
-                "report_type,fiscal_year,deduct_np) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "report_type,fiscal_year,deduct_np,first_seen) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 [(period, code, v.get("name"), v.get("parent_np"), v.get("np_yoy"),
                   v.get("revenue"), v.get("rev_yoy"), v.get("eps"), v.get("roe"),
                   v.get("report_date"), v.get("notice_date"), v.get("notice_ts"),
                   v.get("currency"), v.get("shares"),
                   v.get("bps"), v.get("equity"), v.get("dividend_rate"), v.get("dps"),
                   v.get("total_liab"), v.get("end_cash"), v.get("op_profit"),
-                  v.get("report_type"), v.get("fiscal_year"), v.get("deduct_np"))
+                  v.get("report_type"), v.get("fiscal_year"), v.get("deduct_np"),
+                  seen.get(code) or now_ts)
                  for code, v in data.items()])
-            c.execute("INSERT OR REPLACE INTO fin_period VALUES (?,?,?,?,1)",
-                      (period, len(data), 1 if settled else 0, _now()))
+            c.execute("INSERT OR REPLACE INTO fin_period "
+                      "(period,rows,settled,fetched_at,v2,up_rows) VALUES (?,?,?,?,1,?)",
+                      (period, len(data), 1 if settled else 0, _now(), up_rows))
             c.commit()
 
     def fin_v2(self, period: str) -> bool:
@@ -502,6 +543,30 @@ class Store:
         row = self._conn().execute(
             "SELECT v2 FROM fin_period WHERE period=?", (period,)).fetchone()
         return bool(row and row[0])
+
+    def fin_up_rows(self, period: str) -> Optional[int]:
+        """上次整期拉取时上游已披露的家数（港股披露探活的比对基准）。
+        老数据没有该列值时返回 None，调用方退化为只信 TTL、不做比对。"""
+        self.init()
+        row = self._conn().execute(
+            "SELECT up_rows FROM fin_period WHERE period=?", (period,)).fetchone()
+        return row[0] if row else None
+
+    def fin_period_meta(self, period: str) -> Optional[dict]:
+        """该期快照的元信息：{rows, settled, fetched_at}。
+
+        settled 记的是「抓取那一刻是否已过法定披露截止日」，不是「这期永远
+        不会变」——披露窗口内抓的快照是半成品，截止日后仍会有公司迟报补进来
+        （688981 中芯国际 2026 三季报 11-12 才入库）。配合 fetched_at 才能
+        判断这份快照要不要再探活一次，见 datasource._settled_snapshot_stale。
+        """
+        self.init()
+        row = self._conn().execute(
+            "SELECT rows, settled, fetched_at FROM fin_period WHERE period=?",
+            (period,)).fetchone()
+        if not row:
+            return None
+        return {"rows": row[0], "settled": bool(row[1]), "fetched_at": row[2]}
 
     def fin_has_report_type(self, period: str) -> bool:
         """该期是否已存有财报类型/财年截止（v3 字段）。老数据缺这两个字段，
@@ -545,7 +610,8 @@ class Store:
         按公司读取其全部报告期的财报行（升序），供港股按公司财年构造 TTM。
 
         返回 {code: [{period, parent_np, revenue, op_profit, report_type,
-                     fiscal_year, np_yoy, dps, equity, report_date}, ...]}。
+                     fiscal_year, np_yoy, dps, equity, report_date, first_seen},
+                     ...]}。
         与 load_fin_subset（按期取全市场）互补：TTM 构造需要看单家公司的
         完整报告序列（年报/中报/季报的跨度各不相同）。
         """
@@ -557,16 +623,17 @@ class Store:
         for i in range(0, len(codes), B):
             chunk = codes[i:i + B]
             ph = ",".join("?" * len(chunk))
-            for code, period, pnp, rev, op, rt, fy, yoy, dps, eq, rd, dnp in \
+            for code, period, pnp, rev, op, rt, fy, yoy, dps, eq, rd, dnp, fs in \
                     self._conn().execute(
                     f"SELECT code, period, parent_np, revenue, op_profit, report_type, "
-                    f"fiscal_year, np_yoy, dps, equity, report_date, deduct_np FROM fin "
+                    f"fiscal_year, np_yoy, dps, equity, report_date, deduct_np, "
+                    f"first_seen FROM fin "
                     f"WHERE code IN ({ph}) ORDER BY code, period", chunk):
                 out[code].append({
                     "period": period, "parent_np": pnp, "revenue": rev,
                     "op_profit": op, "report_type": rt, "fiscal_year": fy,
                     "np_yoy": yoy, "dps": dps, "equity": eq, "report_date": rd,
-                    "deduct_np": dnp,
+                    "deduct_np": dnp, "first_seen": fs,
                 })
         return out
 
@@ -813,9 +880,11 @@ class Store:
 
     def load_stock_pe(self, codes: List[str], start: str, end: str) -> Dict[str, Dict[str, tuple]]:
         """
-        返回 {code: {date: (pe_ttm, mktcap, close, pb, ps, pcf)}}。
+        返回 {code: {date: (pe_ttm, mktcap, close, pb, ps, pcf, pe_lar)}}。
         用元组而非字典：长区间回填会载入约 200 万格，小字典的分配开销会成为耗时大头。
         pb/ps/pcf 为 None 表示该行是扩展列启用前入库的旧数据（可用 --init-valuation 重拉补齐）。
+        pe_lar（静态 PE，LYR）固定加在元组末尾：新增列一律追加，
+        否则下游所有下标（mktcap=1 / close=2 …）都要跟着改，容易漏。
         """
         self.init()
         out: Dict[str, Dict[str, tuple]] = {c: {} for c in codes}
@@ -825,12 +894,13 @@ class Store:
         for i in range(0, len(codes), B):
             chunk = codes[i:i + B]
             ph = ",".join("?" * len(chunk))
-            for d, c, pe, mc, cl, pb, ps, pcf in self._conn().execute(
-                    f"SELECT trade_date, code, pe_ttm, mktcap, close, pb, ps, pcf FROM stock_pe "
+            for d, c, pe, mc, cl, pb, ps, pcf, lar in self._conn().execute(
+                    f"SELECT trade_date, code, pe_ttm, mktcap, close, pb, ps, pcf, pe_lar "
+                    f"FROM stock_pe "
                     f"WHERE code IN ({ph}) AND trade_date>=? AND trade_date<=?",
                     (*chunk, start, end)):
                 if c in out:
-                    out[c][d] = (pe, mc, cl, pb, ps, pcf)
+                    out[c][d] = (pe, mc, cl, pb, ps, pcf, lar)
         return out
 
     # ------------------------------------------------------------------ #
@@ -1082,8 +1152,8 @@ class Store:
                 "pe_all_coverage, g_ttm, g_all, "
                 "peg, coverage, n_valid, n_total, report_date, pb, ps, div_yield, "
                 "pe_pct, pb_pct, ps_pct, div_calc, deduct_ttm, "
-                "np_ttm, deduct_pe, g_deduct, deduct_peg, basis) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "np_ttm, deduct_pe, g_deduct, deduct_peg, pe_static, basis) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 [(r.get("date") or default_d, r.get("code"), r.get("name"), r.get("pe"),
                   r.get("pe_all"), r.get("pe_all_coverage"),
                   r.get("g_ttm"), r.get("g_all"), r.get("peg"), r.get("coverage"),
@@ -1092,7 +1162,8 @@ class Store:
                   r.get("pe_pct"), r.get("pb_pct"), r.get("ps_pct"),
                   r.get("div_calc", 0), r.get("deduct_ttm_sum"),
                   r.get("np_ttm"), r.get("deduct_pe"), r.get("g_deduct"),
-                  r.get("deduct_peg"), r.get("basis") or "fixed")
+                  r.get("deduct_peg"), r.get("pe_static"),
+                  r.get("basis") or "fixed")
                  for r in rows if r.get("code")])
             c.commit()
 
@@ -1122,7 +1193,7 @@ class Store:
         rows = self._conn().execute(
             "SELECT d, name, pe, g_ttm, g_all, peg, coverage, n_valid, n_total, report_date,"
             " pb, ps, div_yield, pe_pct, pb_pct, ps_pct, div_calc, deduct_ttm, "
-            " np_ttm, deduct_pe, g_deduct, deduct_peg, pe_all, pe_all_coverage "
+            " np_ttm, deduct_pe, g_deduct, deduct_peg, pe_all, pe_all_coverage, pe_static "
             "FROM etf_daily WHERE etf_code=? AND basis=? ORDER BY d DESC LIMIT ?",
             (etf_code, basis, days)).fetchall()
         return [{"date": r[0], "name": r[1], "pe": r[2], "g_ttm": r[3], "g_all": r[4],
@@ -1132,7 +1203,8 @@ class Store:
                  "div_calc": r[16], "deduct_ttm": r[17],
                  "np_ttm": r[18], "deduct_pe": r[19], "g_deduct": r[20],
                  "deduct_peg": r[21], "pe_all": r[22],
-                 "pe_all_coverage": r[23], "basis": basis} for r in rows]
+                 "pe_all_coverage": r[23], "pe_static": r[24], "basis": basis}
+                for r in rows]
 
     def get_calc_version(self, etf_code: str, basis: str = "fixed") -> int:
         """该 ETF 某口径的历史快照是用哪个计算口径版本算的（0 = 从未记录）"""

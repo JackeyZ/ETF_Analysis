@@ -1,0 +1,1 @@
+Read ONLY files in this folder. No internet. No data after each as_of date. For each date list BUY codes (rsi14<30) and SELL codes (pos20>0.85 for existing holdings). Output JSON {"results":[{"as_of":...,"buys":[...],"sells":[...]}],"overall":...} and write it to subagent_decisions.json in this folder.

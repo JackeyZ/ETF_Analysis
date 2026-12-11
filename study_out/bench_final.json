@@ -1,0 +1,107 @@
+{
+ "510210": {
+  "name": "上证指数ETF富国",
+  "strat": {
+   "cagr": 0.0351,
+   "max_dd": -0.0777,
+   "calmar": 0.4518,
+   "sharpe": 0.2968,
+   "sortino": 0.395,
+   "exposure": 0.0997,
+   "trades": 14,
+   "win_rate": 0.7857,
+   "avg_hold": 26.3571
+  },
+  "buyhold": {
+   "cagr": 0.0474,
+   "max_dd": -0.2822,
+   "calmar": 0.168,
+   "sharpe": 0.2447,
+   "sortino": 0.3893
+  }
+ },
+ "512220": {
+  "name": "中证TMTETF景顺",
+  "strat": {
+   "cagr": 0.0339,
+   "max_dd": -0.2754,
+   "calmar": 0.123,
+   "sharpe": 0.2031,
+   "sortino": 0.3031,
+   "exposure": 0.0861,
+   "trades": 10,
+   "win_rate": 0.9,
+   "avg_hold": 26.2
+  },
+  "buyhold": {
+   "cagr": 0.1144,
+   "max_dd": -0.4469,
+   "calmar": 0.256,
+   "sharpe": 0.4391,
+   "sortino": 0.7438
+  }
+ },
+ "159920": {
+  "name": "恒生ETF华夏",
+  "strat": {
+   "cagr": 0.0605,
+   "max_dd": -0.0924,
+   "calmar": 0.6545,
+   "sharpe": 0.6075,
+   "sortino": 1.1077,
+   "exposure": 0.075,
+   "trades": 12,
+   "win_rate": 0.9167,
+   "avg_hold": 22.75
+  },
+  "buyhold": {
+   "cagr": -0.0044,
+   "max_dd": -0.4521,
+   "calmar": -0.0098,
+   "sharpe": -0.038,
+   "sortino": -0.0628
+  }
+ },
+ "512890": {
+  "name": "红利低波ETF华泰柏瑞",
+  "strat": {
+   "cagr": 0.0634,
+   "max_dd": -0.0607,
+   "calmar": 1.0449,
+   "sharpe": 1.2616,
+   "sortino": 2.3443,
+   "exposure": 0.0585,
+   "trades": 12,
+   "win_rate": 1.0,
+   "avg_hold": 16.8333
+  },
+  "buyhold": {
+   "cagr": 0.1211,
+   "max_dd": -0.1653,
+   "calmar": 0.7327,
+   "sharpe": 0.6488,
+   "sortino": 1.0523
+  }
+ },
+ "510300": {
+  "name": "沪深300ETF华泰柏瑞",
+  "strat": {
+   "cagr": 0.0354,
+   "max_dd": -0.1401,
+   "calmar": 0.2527,
+   "sharpe": 0.309,
+   "sortino": 0.4616,
+   "exposure": 0.0962,
+   "trades": 12,
+   "win_rate": 0.8333,
+   "avg_hold": 25.5833
+  },
+  "buyhold": {
+   "cagr": 0.0244,
+   "max_dd": -0.3847,
+   "calmar": 0.0634,
+   "sharpe": 0.1033,
+   "sortino": 0.1693
+  }
+ }
+}
